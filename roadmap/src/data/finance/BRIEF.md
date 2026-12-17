@@ -1,6 +1,6 @@
 # Finance track: brief for every glossary module
 
-The learner is building **Dalal Stream** (NSE/BSE market data → Kafka → Flink → SQLite) to learn Apache Flink, and wants to learn finance at the same time. The roadmap site gets a **Finance** page: a glossary of every market term the project touches, each explained clearly in our own words, linked to good articles, and tied to the roadmap topics where the term shows up. Read `../market/BRIEF.md` for the project (Kafka topics, SQLite tables, verified facts).
+The learner is building **Dalal Stream** (NSE/BSE market data → Kafka → Flink → SQLite) to learn Apache Flink, and wants to learn finance at the same time. The roadmap site teaches every market term the project touches inside its topics, each explained clearly in our own words and linked to good articles. `placement.mjs` gives every term (and reading-path stage) its one home subtopic; the build fails if any is missing or placed twice. Read `../market/BRIEF.md` for the project (Kafka topics, SQLite tables, verified facts).
 
 ## Audience and voice
 

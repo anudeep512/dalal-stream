@@ -17,17 +17,18 @@ let S = {};
 try { S = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { S = {}; }
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
-const keysOf = p => [...p.read.map(r => `r:${p.num}:${r[0]}`), ...p.code.map((_, i) => `c:${p.num}:${i}`), ...p.ex.map((_, i) => `x:${p.num}:${i}`), ...p.check.map((_, i) => `q:${p.num}:${i}`)];
+const keysOf = p => [...p.read.map(r => `r:${p.num}:${r[0]}`), ...p.code.map((_, i) => `c:${p.num}:${i}`), ...p.ex.map((_, i) => `x:${p.num}:${i}`), ...p.check.map((_, i) => `q:${p.num}:${i}`), ...finIds(p).map(id => `f:${id}`)];
+const finIds = p => (p.sub || []).flatMap(s => s.fin || []);
 const ratio = ks => ks.length ? ks.filter(k => S[k]).length / ks.length : 0;
 const pctOf = p => ratio(keysOf(p));
-// finance glossary: one "got it" tick per term, keyed by its stable id
+// finance terms are read inside the topics; each has one home subtopic and a "got it" tick keyed by its stable id
 const FG = (D.finance && D.finance.groups) || [], FPATH = (D.finance && D.finance.path) || [];
-const termById = new Map(FG.flatMap(g => g.terms.map(t => [t.id, Object.assign(t, { g: g.id })])));
-const termsFor = num => FG.flatMap(g => g.terms.filter(t => (t.topics || []).includes(num)));
-const finKeys = () => [...termById.keys()].map(id => `f:${id}`);
-const allKeys = () => [...P.flatMap(keysOf), ...D.projects.flatMap(c => (c.milestones || []).map((_, i) => `m:${c.id}:${i}`)), ...finKeys()];
+const termById = new Map(FG.flatMap(g => g.terms.map(t => [t.id, t])));
+const homeOf = new Map(P.flatMap(p => finIds(p).map(id => [id, p.num])));
+const termHref = id => `#/t/${homeOf.get(id)}/${id}`;
+const allKeys = () => [...P.flatMap(keysOf), ...D.projects.flatMap(c => (c.milestones || []).map((_, i) => `m:${c.id}:${i}`))];
 // the Market build: every 'build' step in the classic topics plus everything in the market topics
-const buildKeys = () => P.flatMap(p => p.mk ? keysOf(p) : p.ex.map((e, i) => isBuild(e) ? `x:${p.num}:${i}` : null).filter(Boolean));
+const buildKeys = () => P.flatMap(p => p.mk ? keysOf(p).filter(k => !k.startsWith('f:')) : p.ex.map((e, i) => isBuild(e) ? `x:${p.num}:${i}` : null).filter(Boolean));
 const fmt = r => (r * 100).toFixed(r > 0 && r < .1 ? 1 : 0) + '%';
 // a topic is ready once everything it builds on is at least half done
 const stateOf = p => { const r = pctOf(p); if (r >= 1) return 'done'; if (r > 0) return 'progress'; return (D.prereqs[p.num] || []).every(n => pctOf(byNum.get(n)) >= .5) ? 'ready' : 'locked'; };
@@ -42,7 +43,6 @@ $('#app').innerHTML = `
   <nav aria-label="Sections">
     <a href="#/" data-v="tree">Tree</a>
     <a href="#/build" data-v="build">Build</a>
-    ${FG.length ? '<a href="#/finance" data-v="finance">Finance</a>' : ''}
     <a href="#/capstones" data-v="capstones">Capstones</a>
     <a href="#/sources" data-v="sources" class="hide-s">Sources</a>
     <div class="menu"><button type="button" id="savebtn" aria-expanded="false" aria-haspopup="true">Save</button>
@@ -70,7 +70,7 @@ function nodeHtml(p, nx) {
 function treeView() {
   const nx = nextTopic();
   return `<section class="intro"><div><h1>Apache Flink, <em>unlocked</em> topic by topic</h1>
-    <p>One project drives the tree, Dalal Stream: NSE/BSE data into Kafka, Flink jobs, results in SQLite. Every topic ends in a Market build step; striped cards are the platform's own topics.</p></div>
+    <p>One project drives the tree, Dalal Stream: NSE/BSE data into Kafka, Flink jobs, results in SQLite. Every topic ends in a Market build step; striped cards are the platform's own topics. The finance you need is taught inside each topic, where it first matters.</p></div>
     <div class="keys"><span class="key"><i class="done"></i>Mastered</span><span class="key"><i class="prog"></i>In progress</span><span class="key"><i class="ready"></i>Ready</span><span class="key"><i class="lock"></i>Locked</span><a class="key bk" href="#/build"><i class="mkk"></i>Market build · ${fmt(ratio(buildKeys()))}</a></div></section>
   ${nx ? `<a class="next-cta" href="#/t/${nx.num}"><span><small>Next up · P${nx.num} · ${fmt(pctOf(nx))}</small><b>${esc(nx.title)}</b></span><span class="arrow">→</span></a>` : ''}
   <div class="scroller"><div class="board" id="board"><svg id="edges" aria-hidden="true"></svg>
@@ -109,18 +109,35 @@ function codeItem(path) {
 const readTick = (p, [k, note]) => tick(`r:${p.num}:${k}`, `<a href="${esc(docUrl(k))}" target="_blank" rel="noopener">${esc(docTitle.get(k) || k)}</a>${note ? `<span class="n">${note}</span>` : ''}`);
 const codeTick = (p, [path, note], j) => tick(`c:${p.num}:${j}`, codeItem(path) + (note ? `<span class="n">${note}</span>` : ''));
 const frItem = f => `<div class="fr"><span class="ty">${esc(f[0])}</span><div><a href="${esc(f[2])}" target="_blank" rel="noopener">${esc(f[1])}</a>${f[3] ? `<p>${esc(f[3])}</p>` : ''}</div></div>`;
+const TYPE_LABEL = { DOCS: 'Docs', BLOG: 'Article', COURSE: 'Course', VIDEO: 'Video', BOOK: 'Book', PAPER: 'Paper', POST: 'Post', FORUM: 'Forum', TOOL: 'Tool' };
+const linkItem = l => `<a href="${esc(l[2])}" target="_blank" rel="noopener"><span class="ty">${esc(TYPE_LABEL[l[0]] || l[0])}</span>${esc(l[1])}</a>`;
+function termCard(t) {
+  return `<article class="term" id="term-${esc(t.id)}">
+    <div class="th"><input class="ck" type="checkbox" data-k="f:${esc(t.id)}" ${S['f:' + t.id] ? 'checked' : ''} aria-label="Got it: ${esc(t.term)}"><h5>${esc(t.term)}</h5>${(t.aka || []).length ? `<span class="aka">${esc(t.aka.join(' · '))}</span>` : ''}</div>
+    <p class="def">${esc(t.def)}</p>
+    ${t.formula ? `<pre class="fx"><code>${esc(t.formula)}</code></pre>` : ''}
+    ${t.why ? `<p class="why"><b>In Dalal Stream</b>${esc(t.why)}</p>` : ''}
+    <div class="tlinks">${(t.links || []).map(linkItem).join('')}</div>
+    ${(t.see || []).length ? `<div class="chips">${t.see.filter(id => homeOf.has(id)).map(id => `<a class="see" href="${termHref(id)}">${esc(termById.get(id).term)}</a>`).join('')}</div>` : ''}</article>`;
+}
+function finBlock(s) {
+  const stages = (s.stages || []).map(i => FPATH[i]).map(st => `<div class="stage"><b>${esc(st.t)}</b>${st.note ? `<p>${esc(st.note)}</p>` : ''}<div class="tlinks">${st.links.map(linkItem).join('')}</div></div>`).join('');
+  const terms = (s.fin || []).map(id => termById.get(id));
+  return (stages ? `<h4>Finance reading</h4>${stages}` : '') + (terms.length ? `<h4>Finance <small>${terms.length} terms</small></h4><div class="terms">${terms.map(termCard).join('')}</div>` : '');
+}
 function topicBody(p) {
   if (!p.sub) return `<section><h3>How to learn it</h3><ol class="steps">${p.method.map(m => `<li>${m}</li>`).join('')}</ol></section>
   <section><h3>Read <small>${p.read.length}</small></h3><ul class="ticks">${p.read.map(x => readTick(p, x)).join('')}</ul></section>
   <section><h3>Source <small>${p.code.length}</small></h3><ul class="ticks">${p.code.map((x, j) => codeTick(p, x, j)).join('')}</ul></section>
   <details><summary>Further reading <small>${p.further.length} · optional</small></summary><div class="body">${p.further.map(frItem).join('')}</div></details>`;
-  const outline = `<section class="outline"><h3>In this topic <small>${p.sub.length} subtopics</small></h3><ol>${p.sub.map((s, i) => `<li><button type="button" data-sub="sub-${p.num}-${i}"><b>${esc(s.t)}</b><span>${s.pts.join(' · ')}</span></button></li>`).join('')}</ol></section>`;
+  const outline = `<section class="outline"><h3>In this topic <small>${p.sub.length} subtopics</small></h3><ol>${p.sub.map((s, i) => `<li><button type="button" data-sub="sub-${p.num}-${i}"><b>${esc(s.t)}</b><span>${s.pts.join(' · ')}${(s.fin || []).length ? ` · <em>Finance: ${s.fin.map(id => esc(termById.get(id).term)).join(', ')}</em>` : ''}</span></button></li>`).join('')}</ol></section>`;
   const blocks = p.sub.map((s, i) => `<section class="subt${s.mk ? ' mk' : ''}" id="sub-${p.num}-${i}"><h3><span class="sn">${i + 1}</span>${esc(s.t)}</h3>
     <ul class="pts">${s.pts.map(x => `<li>${x}</li>`).join('')}</ul>
     ${s.how.length ? `<ol class="steps">${s.how.map(m => `<li>${m}</li>`).join('')}</ol>` : ''}
     ${(s.r || []).length ? `<h4>Read <small>${s.r.length}</small></h4><ul class="ticks">${s.r.map(j => readTick(p, p.read[j])).join('')}</ul>` : ''}
     ${(s.c || []).length ? `<h4>Source <small>${s.c.length}</small></h4><ul class="ticks">${s.c.map(j => codeTick(p, p.code[j], j)).join('')}</ul>` : ''}
     ${(s.f || []).length ? `<h4>Go deeper <small>optional</small></h4><div class="body sf">${s.f.map(j => frItem(p.further[j])).join('')}</div>` : ''}
+    ${finBlock(s)}
   </section>`).join('');
   return outline + blocks;
 }
@@ -142,7 +159,6 @@ function drawer(p) {
   ${p.ex.some(isBuild) ? `<section class="mkb"><h3>Market build <small>${p.ex.filter(isBuild).length} steps · apply this topic to the platform</small></h3><ol class="ticks">${p.ex.map((e, j) => [e, j]).filter(([e]) => isBuild(e)).map(([[, title, body], j]) => tick(`x:${p.num}:${j}`, `<span class="quest"><b>${esc(title)}</b><p>${body}</p></span>`)).join('')}</ol></section>` : ''}
   <section><h3>Exercises <small>${p.ex.filter(e => !isBuild(e)).length}</small></h3><ul class="ticks">${p.ex.map((e, j) => [e, j]).filter(([e]) => !isBuild(e)).sort((a, b) => (RANK[String(a[0][0]).toLowerCase()] ?? 9) - (RANK[String(b[0][0]).toLowerCase()] ?? 9) || a[1] - b[1]).map(([[tier, title, body], j]) => { const k = String(tier).toLowerCase(); return tick(`x:${p.num}:${j}`, `<span class="quest"><span class="tier-b ${k}"><i></i>${k}</span><b>${esc(title)}</b><p>${body}</p></span>`); }).join('')}</ul></section>
   <section><h3>Checkpoints <small>${p.check.length}</small></h3><ul class="ticks">${p.check.map((q, j) => tick(`q:${p.num}:${j}`, q)).join('')}</ul></section>
-  ${termsFor(p.num).length ? `<section class="finrefs"><h3>Finance terms here <small>${termsFor(p.num).length}</small></h3><div class="chips">${termsFor(p.num).map(t => `<a href="#/finance/${esc(t.id)}" class="${S['f:' + t.id] ? 'got' : ''}">${esc(t.term)}</a>`).join('')}</div></section>` : ''}
   ${more.length ? `<details><summary>More docs for this topic <small>${more.length}</small></summary><div class="body">${more.map(d => `<div class="fr"><span class="ty">DOCS</span><div><a href="${esc(docUrl(d[0]))}" target="_blank" rel="noopener">${esc(d[1])}</a></div></div>`).join('')}</div></details>` : ''}
   <div class="pager">${prev ? `<a href="#/t/${prev.num}"><small>← P${prev.num}</small>${esc(prev.title)}</a>` : ''}${next ? `<a href="#/t/${next.num}"><small>P${next.num} →</small>${esc(next.title)}</a>` : ''}</div>
   </div>`;
@@ -174,46 +190,6 @@ function buildView() {
   ${mine.map(c => `<a class="goal" href="#/capstones"><span class="id">${esc(c.id)}</span><b>${esc(c.name)}</b></a>`).join('')}
   <div class="bsteps">${rows}</div></div>`;
 }
-// ---------- finance: a reading path, then every term by group, each tied to the topics that use it
-const TYPE_LABEL = { DOCS: 'Docs', BLOG: 'Article', COURSE: 'Course', VIDEO: 'Video', BOOK: 'Book', PAPER: 'Paper', POST: 'Post', FORUM: 'Forum', TOOL: 'Tool' };
-const linkItem = l => `<a href="${esc(l[2])}" target="_blank" rel="noopener"><span class="ty">${esc(TYPE_LABEL[l[0]] || l[0])}</span>${esc(l[1])}</a>`;
-function termCard(t) {
-  const q = [t.term, ...(t.aka || []), t.id].join(' ').toLowerCase();
-  return `<article class="term" id="term-${esc(t.id)}" data-q="${esc(q)}">
-    <div class="th"><input class="ck" type="checkbox" data-k="f:${esc(t.id)}" ${S['f:' + t.id] ? 'checked' : ''} aria-label="Got it: ${esc(t.term)}"><h3>${esc(t.term)}</h3>${(t.aka || []).length ? `<span class="aka">${esc(t.aka.join(' · '))}</span>` : ''}</div>
-    <p class="def">${esc(t.def)}</p>
-    ${t.formula ? `<pre class="fx"><code>${esc(t.formula)}</code></pre>` : ''}
-    ${t.why ? `<p class="why"><b>In Dalal Stream</b>${esc(t.why)}</p>` : ''}
-    ${(t.topics || []).length || (t.see || []).length ? `<div class="chips">${(t.topics || []).map(n => `<a href="#/t/${n}" title="${esc(byNum.get(n)?.title || '')}">P${n}</a>`).join('')}${(t.see || []).map(id => `<a class="see" href="#/finance/${esc(id)}">${esc(termById.get(id)?.term || id)}</a>`).join('')}</div>` : ''}
-    <div class="tlinks">${(t.links || []).map(linkItem).join('')}</div></article>`;
-}
-function financeView() {
-  const gp = g => ratio(g.terms.map(t => `f:${t.id}`));
-  return `<div class="page finance"><h1>Finance <small>${fmt(ratio(finKeys()))}</small></h1>
-  <p>Every market term Dalal Stream touches, explained from zero and linked to the topics where you meet it. Tick a term once you can explain it yourself.</p>
-  ${FPATH.length ? `<section class="fpath"><h2>Reading path</h2><ol>${FPATH.map(s => `<li><div><b>${esc(s.t)}</b>${s.note ? `<p>${esc(s.note)}</p>` : ''}
-    ${(s.groups || []).length ? `<div class="chips">${s.groups.map(id => { const g = FG.find(x => x.id === id); return g ? `<a href="#/finance/g-${esc(id)}">${esc(g.name)}</a>` : ''; }).join('')}</div>` : ''}
-    <div class="tlinks">${(s.links || []).map(linkItem).join('')}</div></div></li>`).join('')}</ol></section>` : ''}
-  <div class="fbar"><input type="search" id="fq" placeholder="Find a term: VWAP, open interest, ex-date…" aria-label="Find a finance term"><nav>${FG.map(g => `<a href="#/finance/g-${esc(g.id)}">${esc(g.name)}</a>`).join('')}</nav></div>
-  ${FG.map(g => `<section class="fgroup" id="fg-${esc(g.id)}"><h2>${esc(g.name)} <small data-g="${esc(g.id)}">${g.terms.length} terms · ${fmt(gp(g))}</small></h2>${g.blurb ? `<p class="blurb">${esc(g.blurb)}</p>` : ''}
-    <div class="terms">${g.terms.map(termCard).join('')}</div></section>`).join('')}
-  <p class="none" id="fnone" hidden>No term matches.</p></div>`;
-}
-function focusFinance(id) {
-  if (!id) return;
-  const el = id.startsWith('g-') ? $('#fg-' + id.slice(2)) : $('#term-' + id);
-  if (!el) return;
-  const q = $('#fq'); if (q && q.value) { q.value = ''; filterTerms(''); }
-  el.scrollIntoView({ block: 'start' });
-  if (el.classList.contains('term')) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
-}
-function filterTerms(v) {
-  const s = v.trim().toLowerCase(); let shown = 0;
-  document.querySelectorAll('.term').forEach(a => { const ok = !s || a.dataset.q.includes(s) || a.querySelector('.def').textContent.toLowerCase().includes(s); a.hidden = !ok; shown += ok; });
-  document.querySelectorAll('.fgroup').forEach(g => { g.hidden = ![...g.querySelectorAll('.term')].some(a => !a.hidden); });
-  const n = $('#fnone'); if (n) n.hidden = shown > 0;
-}
-document.addEventListener('input', e => { if (e.target.id === 'fq') filterTerms(e.target.value); });
 function sources() {
   const seen = new Set(), groups = {};
   for (const p of P) for (const f of p.further) { if (seen.has(f[2])) continue; seen.add(f[2]); (groups[f[0]] ||= []).push([f, p.num]); }
@@ -227,46 +203,43 @@ function sources() {
 let cur = '';
 function route() {
   const h = location.hash || '#/';
-  let m, v = 'tree', open = null, fin = '';
-  if ((m = h.match(/^#\/t\/(\d\d)$/)) && byNum.has(m[1])) open = m[1];
+  let m0;
+  if ((m0 = h.match(/^#\/finance\/([\w-]+)$/)) && homeOf.has(m0[1])) { location.replace(termHref(m0[1])); return; } // old glossary links
+  let m, v = 'tree', open = null, term = '';
+  if ((m = h.match(/^#\/t\/(\d\d)(?:\/([\w-]+))?$/)) && byNum.has(m[1])) { open = m[1]; term = m[2] || ''; }
   else if (h === '#/capstones') v = 'capstones';
   else if (h === '#/sources') v = 'sources';
   else if (h === '#/build') v = 'build';
-  else if ((m = h.match(/^#\/finance(?:\/([\w-]+))?$/)) && FG.length) { v = 'finance'; fin = m[1] || ''; }
   document.querySelectorAll('.top nav a[data-v]').forEach(a => a.dataset.v === v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (v !== cur) {
-    $('#view').innerHTML = v === 'tree' ? treeView() : v === 'capstones' ? capstones() : v === 'build' ? buildView() : v === 'finance' ? financeView() : sources();
+    $('#view').innerHTML = v === 'tree' ? treeView() : v === 'capstones' ? capstones() : v === 'build' ? buildView() : sources();
     if (v === 'tree') requestAnimationFrame(drawEdges); else window.scrollTo(0, 0);
     cur = v;
   }
   const dr = $('#drawer'), sc = $('#scrim');
   if (open) {
-    dr.innerHTML = drawer(byNum.get(open)); dr.scrollTop = 0; dr.classList.add('on'); dr.setAttribute('aria-hidden', 'false'); sc.classList.add('on');
+    dr.innerHTML = drawer(byNum.get(open)); dr.scrollTop = 0;
+    const el = term && document.getElementById('term-' + term);
+    if (el) requestAnimationFrame(() => { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); }); dr.classList.add('on'); dr.setAttribute('aria-hidden', 'false'); sc.classList.add('on');
     document.querySelectorAll('.node').forEach(n => n.dataset.n === open ? n.setAttribute('aria-current', 'true') : n.removeAttribute('aria-current'));
     const node = $('#n' + open); node && node.scrollIntoView({ block: 'nearest', inline: 'center' });
     document.title = `P${open} ${byNum.get(open).title} · ${D.meta.short} tech tree`;
   } else {
     dr.classList.remove('on'); dr.setAttribute('aria-hidden', 'true'); sc.classList.remove('on');
     document.querySelectorAll('.node[aria-current]').forEach(n => n.removeAttribute('aria-current'));
-    document.title = `${v === 'tree' ? 'Tech tree' : v === 'capstones' ? 'Capstones' : v === 'build' ? 'Market build' : v === 'finance' ? (fin && termById.get(fin) ? termById.get(fin).term + ' · Finance' : 'Finance') : 'Sources'} · Apache Flink`;
-    if (v === 'finance') requestAnimationFrame(() => focusFinance(fin));
+    document.title = `${v === 'tree' ? 'Tech tree' : v === 'capstones' ? 'Capstones' : v === 'build' ? 'Market build' : 'Sources'} · Apache Flink`;
   }
   refresh();
 }
 function refresh() {
   $('#pct').textContent = fmt(ratio(allKeys()));
-  const open = (location.hash.match(/^#\/t\/(\d\d)$/) || [])[1];
+  const open = (location.hash.match(/^#\/t\/(\d\d)/) || [])[1];
   if (open && $('#dpct')) { const r = pctOf(byNum.get(open)); $('#dpct').textContent = fmt(r); $('#dbar').style.width = r * 100 + '%'; }
 }
 function redrawTree() { // after a tick: node states, tier totals, edges
   if (cur === 'build') { const bp = document.querySelector('.page.build h1 small'); if (bp) bp.textContent = fmt(ratio(buildKeys())); return; }
-  if (cur === 'finance') {
-    const fp = document.querySelector('.page.finance h1 small'); if (fp) fp.textContent = fmt(ratio(finKeys()));
-    document.querySelectorAll('.fgroup h2 small[data-g]').forEach(s => { const g = FG.find(x => x.id === s.dataset.g); s.textContent = `${g.terms.length} terms · ${fmt(ratio(g.terms.map(t => `f:${t.id}`)))}`; });
-    return;
-  }
   if (cur !== 'tree') return;
-  const open = (location.hash.match(/^#\/t\/(\d\d)$/) || [])[1], y = window.scrollY, sx = $('.scroller') && $('.scroller').scrollLeft;
+  const open = (location.hash.match(/^#\/t\/(\d\d)/) || [])[1], y = window.scrollY, sx = $('.scroller') && $('.scroller').scrollLeft;
   $('#view').innerHTML = treeView(); drawEdges();
   if (open) { const n = $('#n' + open); n && n.setAttribute('aria-current', 'true'); }
   window.scrollTo(0, y); if ($('.scroller')) $('.scroller').scrollLeft = sx;

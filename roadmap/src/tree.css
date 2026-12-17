@@ -247,45 +247,27 @@ details>.body{padding:0 16px 14px}
 .bstep ul.ticks>li,.bstep ol.ticks>li{padding:6px 0;font-size:14px}
 @media (max-width:600px){.bstep{padding:10px 12px 8px 14px}.bstep .bh b{font-size:15px}}
 
-/* ---------- Finance glossary */
-.page.finance h1 small{font:700 .45em/1 var(--mono);color:var(--gold);margin-left:10px;vertical-align:middle}
-.page.finance h2{font:700 24px/1.1 var(--disp);margin:0 0 10px;color:var(--card)}
-.page.finance h2 small{font:600 12px/1 var(--mono);color:#A9BDBB;margin-left:8px}
-.fpath{margin:0 0 26px}
-.fpath ol{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:fp;max-width:980px}
-.fpath li{counter-increment:fp;display:flex;gap:12px;background:var(--card);color:var(--ink);border-radius:14px;padding:12px 16px}
-.fpath li::before{content:counter(fp);flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--gold);color:var(--ink);font:700 13px/1 var(--mono)}
-.fpath li>div{flex:1;min-width:0}
-.fpath b{font:700 17px/1.2 var(--disp)}
-.fpath p{margin:3px 0 6px;font-size:14px;color:var(--ink-2)}
-.fbar{position:sticky;top:var(--top);z-index:5;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 0;margin-bottom:16px;background:var(--board);border-bottom:1px solid var(--line)}
-.fbar input{flex:1 1 280px;min-width:0;padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:var(--board-2);color:#fff;font:500 15px/1.2 var(--body)}
-.fbar input:focus{outline:2px solid var(--gold);outline-offset:1px}
-.fbar nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;max-width:100%}
-.fbar nav a{flex:none;text-decoration:none;font:600 12px/1 var(--disp);letter-spacing:.03em;padding:7px 10px;border-radius:999px;border:1px solid var(--line);color:#CFE0DE}
-.fbar nav a:hover{border-color:var(--gold);color:var(--gold-2)}
-.fgroup{margin:0 0 30px;scroll-margin-top:calc(var(--top) + 70px)}
-.fgroup .blurb{margin:0 0 12px;color:#A9BDBB;max-width:70ch}
-.terms{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
-.term{background:var(--card);color:var(--ink);border-radius:14px;padding:12px 16px 12px;display:flex;flex-direction:column;gap:7px;scroll-margin-top:calc(var(--top) + 76px);box-shadow:0 8px 22px rgba(0,0,0,.25)}
-.term[hidden],.fgroup[hidden]{display:none}
-.term .th{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
-.term .th .ck{align-self:center;flex:none}
-.term h3{margin:0;font:700 17px/1.2 var(--disp)}
-.term .aka{font:600 11.5px/1 var(--mono);color:var(--ink-3)}
-.term .def{margin:0;font-size:14.5px;line-height:1.5}
-.term .why{margin:0;font-size:13.5px;color:var(--ink-2);padding:7px 10px;border-radius:9px;background:var(--card-2)}
-.term .why b{display:block;font:700 10.5px/1 var(--disp);letter-spacing:.1em;text-transform:uppercase;color:#8A5F07;margin-bottom:4px}
-.term pre.fx{margin:0;padding:8px 10px;border-radius:9px;background:#0F1E1F;color:#F4D98A;font:500 13px/1.45 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+/* ---------- finance terms, read inside each subtopic */
+.subt .stage{border:1px solid var(--rule);border-left:4px solid var(--gold);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.subt .stage b{font:700 15px/1.25 var(--disp)}
+.subt .stage p{margin:3px 0 7px;font-size:13.5px;color:var(--ink-2)}
+.subt .terms{display:flex;flex-direction:column;gap:8px}
+.term{border:1px solid var(--rule);border-radius:12px;padding:10px 13px;display:flex;flex-direction:column;gap:6px;scroll-margin-top:12px}
+.term .th{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.term .th .ck{flex:none}
+.term h5{margin:0;font:700 15.5px/1.2 var(--disp)}
+.term .aka{font:600 11px/1 var(--mono);color:var(--ink-3)}
+.term .def{margin:0;font-size:14px;line-height:1.5}
+.term .why{margin:0;font-size:13px;color:var(--ink-2);padding:6px 9px;border-radius:8px;background:var(--card-2)}
+.term .why b{display:block;font:700 10px/1 var(--disp);letter-spacing:.1em;text-transform:uppercase;color:#8A5F07;margin-bottom:3px}
+.term pre.fx{margin:0;padding:8px 10px;border-radius:8px;background:#0F1E1F;color:#F4D98A;font:500 12.5px/1.45 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
 .term pre.fx code{background:none;padding:0;color:inherit;font:inherit}
 .term .chips a.see{background:none;border:1px dashed var(--rule)}
-.tlinks{display:flex;flex-direction:column;gap:5px;margin-top:auto}
-.tlinks a{display:flex;gap:8px;align-items:baseline;font-size:13.5px;color:var(--ink);text-decoration:none}
+.tlinks{display:flex;flex-direction:column;gap:5px}
+.tlinks a{display:flex;gap:8px;align-items:baseline;font-size:13px;color:var(--ink);text-decoration:none}
 .tlinks a:hover{text-decoration:underline}
 .tlinks .ty{flex:none;font:700 10px/1 var(--disp);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);min-width:52px}
-.fpath .tlinks a{color:var(--ink)}
-.term.flash{animation:flash 1.6s ease-out}
-@keyframes flash{0%{box-shadow:0 0 0 4px var(--gold)}100%{box-shadow:0 8px 22px rgba(0,0,0,.25)}}
-.page.finance .none{color:#A9BDBB}
-.finrefs .chips a.got{background:var(--gold-2)}
-@media (max-width:440px){.top nav a,.top nav button{padding:7px 6px;font-size:12px;letter-spacing:0}.terms{grid-template-columns:1fr}.fpath li{padding:10px 12px}}
+.outline em{font-style:normal;color:#8A5F07}
+.term.flash{animation:flash 1.8s ease-out}
+@keyframes flash{0%{box-shadow:0 0 0 4px var(--gold)}100%{box-shadow:0 0 0 0 transparent}}
+.drawer .ticks .fn{overflow-wrap:anywhere}

@@ -24,6 +24,21 @@ for (const [n, ps] of Object.entries(prereqs)) for (const q of ps) {
   if (!nums.has(q)) errs.push(`P${n} builds on unknown P${q}`);
   else if (tierIdx.get(q) > tierIdx.get(n)) errs.push(`P${n} builds on P${q}, which sits in a later tier`);
 }
+// finance is read inside the topics: put every glossary term (and reading-path stage) into its subtopic
+if (finance.groups.length) {
+  const { place, stages } = await load('finance/placement.mjs');
+  const known = new Set(finance.groups.flatMap(g => g.terms.map(t => t.id))), placed = new Set();
+  const subAt = k => { const [n, i] = k.split(':'); const s = phases.find(p => p.num === n)?.sub?.[+i]; if (!s) errs.push(`finance placement: no subtopic ${k}`); return s || {}; };
+  for (const [k, ids] of Object.entries(place)) {
+    const list = ids.split(/\s+/).filter(Boolean);
+    for (const id of list) { if (!known.has(id)) errs.push(`finance placement: unknown term ${id}`); if (placed.has(id)) errs.push(`finance placement: ${id} placed twice`); placed.add(id); }
+    subAt(k).fin = list;
+  }
+  for (const id of known) if (!placed.has(id)) errs.push(`finance term ${id} is not placed in any subtopic`);
+  const seen = new Set();
+  for (const [k, list] of Object.entries(stages)) { subAt(k).stages = list; list.forEach(i => seen.add(i)); }
+  finance.path.forEach((_, i) => { if (!seen.has(i)) errs.push(`finance reading stage ${i} is not placed`); });
+}
 if (errs.length) { errs.forEach(e => console.error('error:', e)); process.exit(1); }
 
 const css = (await readFile(join(SRC, 'tree.css'), 'utf8'));
