@@ -1,6 +1,6 @@
 // Tech-tree layout for the Flink roadmap: tiers (columns, left to right) and prerequisites (edges).
 // Content stays in the phase modules; this file only decides where each topic sits and what it builds on.
-// P26–P33 are the Market build topics (NSE/BSE → Kafka → Flink → SQLite), each placed in the column whose concepts it needs.
+// M26–M33 are the Market build topics (NSE/BSE → Kafka → Flink → SQLite), each placed in the column whose concepts it needs.
 export const tiers = [
   { name: 'Ground', sub: 'Java, APIs, time, state, theory · market feeds, SQLite, replay', color: '#4F9C8B', ink: '#2B6B5D', phases: ['00', '26', '01', '02', '27', '03', '28', '04', '05', '06'] },
   { name: 'Language', sub: 'Types and the SQL planner · market SQL', color: '#D69A1E', ink: '#8A5F07', phases: ['07', '08', '09', '29'] },

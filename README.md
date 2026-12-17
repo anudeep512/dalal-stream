@@ -33,7 +33,7 @@ Canonical Kafka topic names and SQLite tables are in [`roadmap/src/data/market/B
 
 ## The roadmap
 
-An interactive Flink tech tree with 34 topics, from the JVM to production. Every topic ends in a Dalal Stream build step, and topics P26–P33 are the platform's own: market data sources, SQLite, the replay testbed, market SQL, order books, custom connectors, operations and corporate events.
+An interactive Flink tech tree with 34 topics, from the JVM to production. Every topic ends in a Dalal Stream build step, and topics M26–M33 are the platform's own: market data sources, SQLite, the replay testbed, market SQL, order books, custom connectors, operations and corporate events.
 
 ```
 node roadmap/src/build-tree.mjs     # rebuild roadmap/index.html from roadmap/src/data

@@ -11,7 +11,7 @@ import * as g6 from './phases-g6.mjs';
 import * as caps from './projects.mjs';
 
 // Dalal Stream (added 2026-12-17): the NSE/BSE → Kafka → Flink → SQLite project that drives the roadmap.
-// New topics P26+ live in market/topics-*.mjs; per-topic "Market build" threads in market/threads-*.mjs; capstones C37+ in market/projects.mjs.
+// New topics M26+ live in market/topics-*.mjs; per-topic "Market build" threads in market/threads-*.mjs; capstones C37+ in market/projects.mjs.
 const mk = async f => { const u = new URL('./market/' + f, import.meta.url); return existsSync(u) ? await import(u.href) : {}; };
 const [mA, mB, tA, tB, mP] = await Promise.all(['topics-a.mjs', 'topics-b.mjs', 'threads-a.mjs', 'threads-b.mjs', 'projects.mjs'].map(mk));
 const groups = [g1, g2, g3, g4, g5, g6, mA, mB].filter(g => g.phases);

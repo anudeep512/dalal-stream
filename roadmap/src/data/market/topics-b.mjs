@@ -6,7 +6,7 @@ const OP = 'https://github.com/apache/flink-kubernetes-operator/blob/main/';
 const KAFKA = 'https://github.com/apache/flink-connector-kafka/blob/main/flink-connector-kafka/src/main/java/org/apache/flink/connector/kafka/';
 
 export const phases = [
-  // ───────────────────────────── P30 ─────────────────────────────
+  // ───────────────────────────── M30 ─────────────────────────────
   {
     num: '30',
     title: 'Order books, option chains and big keyed state',
@@ -102,7 +102,7 @@ export const phases = [
     ],
   },
 
-  // ───────────────────────────── P31 ─────────────────────────────
+  // ───────────────────────────── M31 ─────────────────────────────
   {
     num: '31',
     title: 'Custom market connectors — broker WebSocket source, poller source, SQLite Sink V2',
@@ -217,7 +217,7 @@ sqlite> SELECT symbol, ts, count(*) FROM bars_1m GROUP BY 1,2 HAVING count(*)>1;
     ],
   },
 
-  // ───────────────────────────── P32 ─────────────────────────────
+  // ───────────────────────────── M32 ─────────────────────────────
   {
     num: '32',
     title: 'Running the market platform — market hours, tokens, deploy and observe',
@@ -334,7 +334,7 @@ kubectl patch flinkdeployment market-jobs --type merge -p '{"spec":{"job":{"stat
     ],
   },
 
-  // ───────────────────────────── P33 ─────────────────────────────
+  // ───────────────────────────── M33 ─────────────────────────────
   {
     num: '33',
     title: 'Corporate events intelligence — announcements, IPOs, corporate actions and surveillance with CEP and AI',

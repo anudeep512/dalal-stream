@@ -1,4 +1,4 @@
-// Market build topics P26–P29 — researched 2026-12-17
+// Market build topics M26–M29 — researched 2026-12-17
 // Every URL below came from a web search or a page fetch in the research session.
 // Flink paths are relative to the apache/flink repo root; other repos use full GitHub URLs.
 
@@ -8,7 +8,7 @@ const XERIAL = 'https://github.com/xerial/sqlite-jdbc/blob/master/src/main/java/
 const D = 'https://nightlies.apache.org/flink/flink-docs-release-2.3/docs/';
 
 export const phases = [
-  // ───────────────────────────────────────────── P26
+  // ───────────────────────────────────────────── M26
   {
     num: '26',
     title: 'Indian market data sources — protocols, auth, limits and Kafka ingest',
@@ -118,7 +118,7 @@ rpk topic list`],
     ],
   },
 
-  // ───────────────────────────────────────────── P27
+  // ───────────────────────────────────────────── M27
   {
     num: '27',
     title: 'SQLite as the serving store for Flink results',
@@ -226,7 +226,7 @@ sqlite> PRAGMA journal_mode;`],
     ],
   },
 
-  // ───────────────────────────────────────────── P28
+  // ───────────────────────────────────────────── M28
   {
     num: '28',
     title: 'Replay testbed — recorder, replayer and deterministic event time',
@@ -321,7 +321,7 @@ sqlite> PRAGMA journal_mode;`],
     ],
   },
 
-  // ───────────────────────────────────────────── P29
+  // ───────────────────────────────────────────── M29
   {
     num: '29',
     title: 'Market SQL — Kafka tables, catalogs, temporal joins and SQLite outputs',
@@ -373,7 +373,7 @@ Flink SQL> SELECT symbol, CURRENT_WATERMARK(ts) FROM md_ticks;`],
       ['drill', 'Kafka metadata columns', `Add <code>partition</code>, <code>offset</code> and <code>timestamp</code> as METADATA VIRTUAL columns. Confirm that the replayer's record timestamp equals <code>exchange_ts</code> on 100 rows.`],
       ['drill', 'Reference data as upsert-kafka', `Declare <code>ref_instruments</code> with a <code>PRIMARY KEY NOT ENFORCED</code> on upsert-kafka, then produce a tombstone. Show the -D in the changelog output.`],
       ['drill', 'A protobuf-format topic', `Declare <code>md_depth</code> with <code>'format'='protobuf'</code> and your generated message class. Select level-0 bid/ask for one symbol and match them against the raw decoder.`],
-      ['drill', 'SQLite as a JDBC table', `With your P27 dialect on the classpath, declare <code>quotes_latest</code> with <code>'url'='jdbc:sqlite:sqlite/market.db'</code> and a primary key. INSERT the latest tick per symbol and check the row count equals your symbol count.`],
+      ['drill', 'SQLite as a JDBC table', `With your M27 dialect on the classpath, declare <code>quotes_latest</code> with <code>'url'='jdbc:sqlite:sqlite/market.db'</code> and a primary key. INSERT the latest tick per symbol and check the row count equals your symbol count.`],
       ['drill', 'Catalog lost on restart', `Create tables in the default in-memory catalog, restart the SQL client and show they are gone. Move all DDL to <code>sql/00_init.sql</code> run via <code>-i</code>, then restart and run again.`],
       ['drill', 'One-minute bars with TUMBLE', `Compute o/h/l/c, v and <code>vwap = SUM(px*qty)/SUM(qty)</code> per symbol with the TUMBLE TVF into <code>bars_1m</code>. A full replayed day must give 375 rows for RELIANCE.`],
       ['drill', 'Moving VWAP with HOP', `A 5-minute window sliding every minute. Assert each minute has one row per symbol and that the window ending 09:20 averages 09:15–09:20 only.`],

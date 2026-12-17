@@ -18,6 +18,7 @@ try { S = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { S = {};
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 const keysOf = p => [...p.read.map(r => `r:${p.num}:${r[0]}`), ...p.code.map((_, i) => `c:${p.num}:${i}`), ...p.ex.map((_, i) => `x:${p.num}:${i}`), ...p.check.map((_, i) => `q:${p.num}:${i}`), ...finIds(p).map(id => `f:${id}`)];
+const tid = n => (byNum.get(n)?.mk ? 'M' : 'P') + n; // market topics are M**, Flink topics P**
 const finIds = p => (p.sub || []).flatMap(s => s.fin || []);
 const ratio = ks => ks.length ? ks.filter(k => S[k]).length / ks.length : 0;
 const pctOf = p => ratio(keysOf(p));
@@ -63,16 +64,16 @@ $('#app').innerHTML = `
 function nodeHtml(p, nx) {
   const t = tierOf.get(p.num), s = secOf.get(p.num), st = stateOf(p), r = pctOf(p);
   return `<a class="node ${st}${nx === p ? ' next' : ''}${p.mk ? ' mk' : ''}" href="#/t/${p.num}" id="n${p.num}" data-n="${p.num}" style="--accent:${t.color};--accent-ink:${t.ink}">
-    <span class="hd"><span class="num">P${p.num}</span><span class="sec">${esc(s ? s.name : '')}</span>${ring(r, t.color)}</span>
+    <span class="hd"><span class="num">${tid(p.num)}</span><span class="sec">${esc(s ? s.name : '')}</span>${ring(r, t.color)}</span>
     <span class="t">${esc(p.title)}</span>
-    <span class="st">${LABEL[st]}${r > 0 && r < 1 ? ' · ' + fmt(r) : ''}</span></a>`;
+    <span class="st">${LABEL[st]}${r > 0 && r < 1 ? ' · ' + fmt(r) : ''}</span>${finIds(p).length ? `<span class="fc">₹ ${finIds(p).length} finance terms</span>` : ''}</a>`;
 }
 function treeView() {
   const nx = nextTopic();
   return `<section class="intro"><div><h1>Apache Flink, <em>unlocked</em> topic by topic</h1>
     <p>One project drives the tree, Dalal Stream: NSE/BSE data into Kafka, Flink jobs, results in SQLite. Every topic ends in a Market build step; striped cards are the platform's own topics. The finance you need is taught inside each topic, where it first matters.</p></div>
     <div class="keys"><span class="key"><i class="done"></i>Mastered</span><span class="key"><i class="prog"></i>In progress</span><span class="key"><i class="ready"></i>Ready</span><span class="key"><i class="lock"></i>Locked</span><a class="key bk" href="#/build"><i class="mkk"></i>Market build · ${fmt(ratio(buildKeys()))}</a></div></section>
-  ${nx ? `<a class="next-cta" href="#/t/${nx.num}"><span><small>Next up · P${nx.num} · ${fmt(pctOf(nx))}</small><b>${esc(nx.title)}</b></span><span class="arrow">→</span></a>` : ''}
+  ${nx ? `<a class="next-cta" href="#/t/${nx.num}"><span><small>Next up · ${tid(nx.num)} · ${fmt(pctOf(nx))}</small><b>${esc(nx.title)}</b></span><span class="arrow">→</span></a>` : ''}
   <div class="scroller"><div class="board" id="board"><svg id="edges" aria-hidden="true"></svg>
     ${D.tiers.map(t => `<div class="tier"><h2>${esc(t.name)} <small>${fmt(ratio(t.phases.flatMap(n => keysOf(byNum.get(n)))))}</small></h2>${t.phases.map(n => nodeHtml(byNum.get(n), nx)).join('')}</div>`).join('')}
   </div></div>`;
@@ -120,10 +121,11 @@ function termCard(t) {
     <div class="tlinks">${(t.links || []).map(linkItem).join('')}</div>
     ${(t.see || []).length ? `<div class="chips">${t.see.filter(id => homeOf.has(id)).map(id => `<a class="see" href="${termHref(id)}">${esc(termById.get(id).term)}</a>`).join('')}</div>` : ''}</article>`;
 }
-function finBlock(s) {
+function finBlock(s, id) {
   const stages = (s.stages || []).map(i => FPATH[i]).map(st => `<div class="stage"><b>${esc(st.t)}</b>${st.note ? `<p>${esc(st.note)}</p>` : ''}<div class="tlinks">${st.links.map(linkItem).join('')}</div></div>`).join('');
   const terms = (s.fin || []).map(id => termById.get(id));
-  return (stages ? `<h4>Finance reading</h4>${stages}` : '') + (terms.length ? `<h4>Finance <small>${terms.length} terms</small></h4><div class="terms">${terms.map(termCard).join('')}</div>` : '');
+  if (!stages && !terms.length) return '';
+  return `<div class="fin" id="${id}">` + (stages ? `<h4>₹ Finance reading</h4>${stages}` : '') + (terms.length ? `<h4>₹ Finance <small>${terms.length} terms</small></h4><div class="terms">${terms.map(termCard).join('')}</div>` : '') + '</div>';
 }
 function topicBody(p) {
   if (!p.sub) return `<section><h3>How to learn it</h3><ol class="steps">${p.method.map(m => `<li>${m}</li>`).join('')}</ol></section>
@@ -133,34 +135,36 @@ function topicBody(p) {
   const outline = `<section class="outline"><h3>In this topic <small>${p.sub.length} subtopics</small></h3><ol>${p.sub.map((s, i) => `<li><button type="button" data-sub="sub-${p.num}-${i}"><b>${esc(s.t)}</b><span>${s.pts.join(' · ')}${(s.fin || []).length ? ` · <em>Finance: ${s.fin.map(id => esc(termById.get(id).term)).join(', ')}</em>` : ''}</span></button></li>`).join('')}</ol></section>`;
   const blocks = p.sub.map((s, i) => `<section class="subt${s.mk ? ' mk' : ''}" id="sub-${p.num}-${i}"><h3><span class="sn">${i + 1}</span>${esc(s.t)}</h3>
     <ul class="pts">${s.pts.map(x => `<li>${x}</li>`).join('')}</ul>
+    ${finBlock(s, `fin-${p.num}-${i}`)}
     ${s.how.length ? `<ol class="steps">${s.how.map(m => `<li>${m}</li>`).join('')}</ol>` : ''}
     ${(s.r || []).length ? `<h4>Read <small>${s.r.length}</small></h4><ul class="ticks">${s.r.map(j => readTick(p, p.read[j])).join('')}</ul>` : ''}
     ${(s.c || []).length ? `<h4>Source <small>${s.c.length}</small></h4><ul class="ticks">${s.c.map(j => codeTick(p, p.code[j], j)).join('')}</ul>` : ''}
     ${(s.f || []).length ? `<h4>Go deeper <small>optional</small></h4><div class="body sf">${s.f.map(j => frItem(p.further[j])).join('')}</div>` : ''}
-    ${finBlock(s)}
   </section>`).join('');
-  return outline + blocks;
+  const n = finIds(p).length;
+  const jump = n ? `<section class="finjump"><h3>₹ Finance in this topic <small>${n} terms</small></h3><div>${p.sub.map((s, i) => (s.fin || []).length ? `<button type="button" data-sub="fin-${p.num}-${i}">${i + 1}. ${esc(s.t)} <b>${s.fin.length}</b></button>` : '').join('')}</div></section>` : '';
+  return jump + outline + blocks;
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-sub]'); if (!b) return; const t = document.getElementById(b.dataset.sub); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-sub]'); if (!b) return; const t = document.getElementById(b.dataset.sub); if (t) t.scrollIntoView({ block: 'start' }); });
 function drawer(p) {
   const t = tierOf.get(p.num), s = secOf.get(p.num), i = order.indexOf(p.num), prev = byNum.get(order[i - 1]), next = byNum.get(order[i + 1]);
   const r = pctOf(p), readSet = new Set(p.read.map(x => x[0]));
   const more = D.docs.filter(d => d[2] === p.num && !readSet.has(d[0]));
   const spec = [].concat(p.specimen || []).filter(x => x && x.type === 'commands');
   const pre = D.prereqs[p.num] || [], unlocks = P.filter(q => (D.prereqs[q.num] || []).includes(p.num));
-  return `<div class="cap" style="--accent-ink:${t.ink}"><span class="num">P${p.num}</span><span class="sec">${esc(t.name)} · ${esc(s ? s.name : '')}</span><button type="button" data-act="close">Close</button></div>
+  return `<div class="cap" style="--accent-ink:${t.ink}"><span class="num">${tid(p.num)}</span><span class="sec">${esc(t.name)} · ${esc(s ? s.name : '')}</span><button type="button" data-act="close">Close</button></div>
   <div class="in" style="--accent:${t.color};--accent-ink:${t.ink}">
   <h2>${esc(p.title)}</h2>
   <p class="obj">${p.objective}</p>
   <div class="meter"><span class="bar"><i id="dbar" style="width:${r * 100}%"></i></span><span id="dpct">${fmt(r)}</span></div>
-  ${pre.length || unlocks.length ? `<div class="prereq">${pre.length ? 'Builds on ' + pre.map(n => `<a href="#/t/${n}">P${n}</a>`).join('') : ''}${unlocks.length ? '&nbsp; Unlocks ' + unlocks.map(q => `<a href="#/t/${q.num}">P${q.num}</a>`).join('') : ''}</div>` : ''}
+  ${pre.length || unlocks.length ? `<div class="prereq">${pre.length ? 'Builds on ' + pre.map(n => `<a href="#/t/${n}">${tid(n)}</a>`).join('') : ''}${unlocks.length ? '&nbsp; Unlocks ' + unlocks.map(q => `<a href="#/t/${q.num}">${tid(q.num)}</a>`).join('') : ''}</div>` : ''}
   ${topicBody(p)}
   ${spec.map(x => `<section><h3>${esc(x.title)}</h3>${x.items.map(([tt, c]) => `<div class="cmd"><header><span>${esc(tt)}</span><button type="button" data-copy>Copy</button></header><pre><code>${esc(c)}</code></pre></div>`).join('')}</section>`).join('')}
   ${p.ex.some(isBuild) ? `<section class="mkb"><h3>Market build <small>${p.ex.filter(isBuild).length} steps · apply this topic to the platform</small></h3><ol class="ticks">${p.ex.map((e, j) => [e, j]).filter(([e]) => isBuild(e)).map(([[, title, body], j]) => tick(`x:${p.num}:${j}`, `<span class="quest"><b>${esc(title)}</b><p>${body}</p></span>`)).join('')}</ol></section>` : ''}
   <section><h3>Exercises <small>${p.ex.filter(e => !isBuild(e)).length}</small></h3><ul class="ticks">${p.ex.map((e, j) => [e, j]).filter(([e]) => !isBuild(e)).sort((a, b) => (RANK[String(a[0][0]).toLowerCase()] ?? 9) - (RANK[String(b[0][0]).toLowerCase()] ?? 9) || a[1] - b[1]).map(([[tier, title, body], j]) => { const k = String(tier).toLowerCase(); return tick(`x:${p.num}:${j}`, `<span class="quest"><span class="tier-b ${k}"><i></i>${k}</span><b>${esc(title)}</b><p>${body}</p></span>`); }).join('')}</ul></section>
   <section><h3>Checkpoints <small>${p.check.length}</small></h3><ul class="ticks">${p.check.map((q, j) => tick(`q:${p.num}:${j}`, q)).join('')}</ul></section>
   ${more.length ? `<details><summary>More docs for this topic <small>${more.length}</small></summary><div class="body">${more.map(d => `<div class="fr"><span class="ty">DOCS</span><div><a href="${esc(docUrl(d[0]))}" target="_blank" rel="noopener">${esc(d[1])}</a></div></div>`).join('')}</div></details>` : ''}
-  <div class="pager">${prev ? `<a href="#/t/${prev.num}"><small>← P${prev.num}</small>${esc(prev.title)}</a>` : ''}${next ? `<a href="#/t/${next.num}"><small>P${next.num} →</small>${esc(next.title)}</a>` : ''}</div>
+  <div class="pager">${prev ? `<a href="#/t/${prev.num}"><small>← ${tid(prev.num)}</small>${esc(prev.title)}</a>` : ''}${next ? `<a href="#/t/${next.num}"><small>${tid(next.num)} →</small>${esc(next.title)}</a>` : ''}</div>
   </div>`;
 }
 
@@ -169,7 +173,7 @@ function capstones() {
   return `<div class="page"><h1>Capstones</h1><p>${D.projects.length} cross-layer builds with no tutorial to copy. Each names the internals it forces and ends in a measured or fault-tested milestone.</p>
   <div class="quests">${D.projects.map(c => `<article class="qc" id="${esc(c.id)}"><div class="hd"><span class="id">${esc(c.id)}</span>${c.src === 'yours' ? '<span class="yours">Your goal</span>' : ''}<span class="stars" title="Difficulty ${c.difficulty} of 5">${[1, 2, 3, 4, 5].map(n => `<i class="${n <= c.difficulty ? 'on' : ''}"></i>`).join('')}</span></div>
     <div class="bd"><h3>${esc(c.name)}</h3><p>${esc(c.pitch)}</p>${c.hard ? `<p class="hard"><b>Forces:</b> ${esc(c.hard)}</p>` : ''}
-    <div class="chips">${(c.phases || []).filter(n => byNum.has(n)).map(n => `<a href="#/t/${n}">P${n}</a>`).join('')}</div>
+    <div class="chips">${(c.phases || []).filter(n => byNum.has(n)).map(n => `<a href="#/t/${n}">${tid(n)}</a>`).join('')}</div>
     <ul class="ticks">${(c.milestones || []).map((m, i) => tick(`m:${c.id}:${i}`, esc(m))).join('')}</ul>
     <div class="refs">${(c.refs || []).map(r => `<a href="${esc(r[1])}" target="_blank" rel="noopener">${esc(r[0])}</a>`).join('')}</div></div></article>`).join('')}</div></div>`;
 }
@@ -177,11 +181,11 @@ function capstones() {
 function buildView() {
   const rows = order.map(n => byNum.get(n)).map(p => {
     const t = tierOf.get(p.num);
-    if (p.mk) return `<article class="bstep mk" style="--accent:${t.color};--accent-ink:${t.ink}"><a class="bh" href="#/t/${p.num}"><span class="num">P${p.num}</span><b>${esc(p.title)}</b><span class="bp">${fmt(pctOf(p))}</span></a>
+    if (p.mk) return `<article class="bstep mk" style="--accent:${t.color};--accent-ink:${t.ink}"><a class="bh" href="#/t/${p.num}"><span class="num">${tid(p.num)}</span><b>${esc(p.title)}</b><span class="bp">${fmt(pctOf(p))}</span></a>
       <p class="bo">${p.objective}</p><div class="chips">${(p.sub || []).map((s, i) => `<a href="#/t/${p.num}">${esc(s.t)}</a>`).join('')}</div></article>`;
     const steps = p.ex.map((e, j) => [e, j]).filter(([e]) => isBuild(e)); if (!steps.length) return '';
     const ks = steps.map(([, j]) => `x:${p.num}:${j}`), ms = (p.sub || []).find(s => s.mk);
-    return `<article class="bstep" style="--accent:${t.color};--accent-ink:${t.ink}"><a class="bh" href="#/t/${p.num}"><span class="num">P${p.num}</span><b>${esc(ms ? ms.t.replace(/^Market build\s*·\s*/, '') : p.title)}</b><span class="bp">${fmt(ratio(ks))}</span></a>
+    return `<article class="bstep" style="--accent:${t.color};--accent-ink:${t.ink}"><a class="bh" href="#/t/${p.num}"><span class="num">${tid(p.num)}</span><b>${esc(ms ? ms.t.replace(/^Market build\s*·\s*/, '') : p.title)}</b><span class="bp">${fmt(ratio(ks))}</span></a>
       <small class="bt">Uses ${esc(p.title)}</small><ol class="ticks">${steps.map(([[, title, body], j]) => tick(`x:${p.num}:${j}`, `<span class="quest"><b>${esc(title)}</b><p>${body}</p></span>`)).join('')}</ol></article>`;
   }).join('');
   const mine = D.projects.filter(c => c.src === 'yours' && (c.phases || []).some(n => byNum.get(n)?.mk));
@@ -196,7 +200,7 @@ function sources() {
   const rows = D.meta.searched.map(([c, w]) => { const m = String(w).match(/^(.*?)\s·\s(\d+) kept$/); return [c, m ? m[1] : w, m ? m[2] : '']; });
   return `<div class="page"><h1>Sources</h1><p>Every channel searched on ${esc(D.meta.researched)}, with what each produced.</p>
   <table class="srcs"><thead><tr><th>Channel</th><th>Searched for</th><th>Kept</th></tr></thead><tbody>${rows.map(([c, w, n]) => `<tr><td><b>${esc(c)}</b></td><td>${esc(w)}</td><td>${esc(n)}</td></tr>`).join('')}</tbody></table>
-  ${Object.keys(groups).sort().map(t => `<div class="grp"><h3>${esc(t)} · ${groups[t].length}</h3>${groups[t].map(([f, n]) => `<div class="fr"><a class="ty" href="#/t/${n}">P${n}</a><div><a href="${esc(f[2])}" target="_blank" rel="noopener">${esc(f[1])}</a>${f[3] ? `<p>${esc(f[3])}</p>` : ''}</div></div>`).join('')}</div>`).join('')}</div>`;
+  ${Object.keys(groups).sort().map(t => `<div class="grp"><h3>${esc(t)} · ${groups[t].length}</h3>${groups[t].map(([f, n]) => `<div class="fr"><a class="ty" href="#/t/${n}">${tid(n)}</a><div><a href="${esc(f[2])}" target="_blank" rel="noopener">${esc(f[1])}</a>${f[3] ? `<p>${esc(f[3])}</p>` : ''}</div></div>`).join('')}</div>`).join('')}</div>`;
 }
 
 // ---------- routing
@@ -223,7 +227,7 @@ function route() {
     if (el) requestAnimationFrame(() => { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); }); dr.classList.add('on'); dr.setAttribute('aria-hidden', 'false'); sc.classList.add('on');
     document.querySelectorAll('.node').forEach(n => n.dataset.n === open ? n.setAttribute('aria-current', 'true') : n.removeAttribute('aria-current'));
     const node = $('#n' + open); node && node.scrollIntoView({ block: 'nearest', inline: 'center' });
-    document.title = `P${open} ${byNum.get(open).title} · ${D.meta.short} tech tree`;
+    document.title = `${tid(open)} ${byNum.get(open).title} · ${D.meta.short} tech tree`;
   } else {
     dr.classList.remove('on'); dr.setAttribute('aria-hidden', 'true'); sc.classList.remove('on');
     document.querySelectorAll('.node[aria-current]').forEach(n => n.removeAttribute('aria-current'));

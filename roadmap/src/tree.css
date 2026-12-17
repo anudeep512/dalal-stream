@@ -271,3 +271,9 @@ details>.body{padding:0 16px 14px}
 .term.flash{animation:flash 1.8s ease-out}
 @keyframes flash{0%{box-shadow:0 0 0 4px var(--gold)}100%{box-shadow:0 0 0 0 transparent}}
 .drawer .ticks .fn{overflow-wrap:anywhere}
+.node .fc{display:block;margin-top:5px;font:700 11px/1 var(--disp);letter-spacing:.04em;color:#8A5F07}
+.finjump h3 small{margin-left:6px}
+.finjump>div{display:flex;flex-wrap:wrap;gap:6px}
+.finjump button{border:1px solid var(--gold);background:var(--gold-2);color:var(--ink);border-radius:999px;padding:6px 11px;font:600 12.5px/1.2 var(--disp);text-align:left}
+.finjump button b{margin-left:4px}
+.subt .fin{border-left:4px solid var(--gold);padding-left:12px;margin:10px 0 14px;scroll-margin-top:60px}
