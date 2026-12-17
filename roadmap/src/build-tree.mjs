@@ -1,0 +1,52 @@
+// Builds index.html for the Flink roadmap as a tech tree. Run: node src/build-tree.mjs
+// Same data as the atlas (src/data/index.mjs) plus the layout in src/data/tree.mjs; tick keys are unchanged.
+import { readFile, writeFile } from 'node:fs/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const SRC = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(SRC, '..');
+const load = f => import(pathToFileURL(join(SRC, 'data', f)).href);
+const { meta, sectors, phases, docs, projects } = (await load('index.mjs')).default;
+const { tiers, prereqs } = await load('tree.mjs');
+
+const errs = [];
+const nums = new Set(phases.map(p => p.num));
+// topics whose module is not written yet are left out of the layout instead of failing the build
+for (const t of tiers) t.phases = t.phases.filter(n => nums.has(n));
+for (const n of Object.keys(prereqs)) if (!nums.has(n)) delete prereqs[n];
+const placed = tiers.flatMap(t => t.phases);
+for (const n of nums) { if (!placed.includes(n)) errs.push(`P${n} is in no tier`); if (!prereqs[n]) errs.push(`P${n} has no prereqs entry`); }
+for (const n of placed) if (!nums.has(n)) errs.push(`tier lists unknown P${n}`);
+if (new Set(placed).size !== placed.length) errs.push('a topic sits in two tiers');
+const tierIdx = new Map(); tiers.forEach((t, i) => t.phases.forEach(n => tierIdx.set(n, i)));
+for (const [n, ps] of Object.entries(prereqs)) for (const q of ps) {
+  if (!nums.has(q)) errs.push(`P${n} builds on unknown P${q}`);
+  else if (tierIdx.get(q) > tierIdx.get(n)) errs.push(`P${n} builds on P${q}, which sits in a later tier`);
+}
+if (errs.length) { errs.forEach(e => console.error('error:', e)); process.exit(1); }
+
+const css = (await readFile(join(SRC, 'tree.css'), 'utf8'));
+const js = await readFile(join(SRC, 'tree.js'), 'utf8');
+const data = { meta: { ...meta, storageKey: meta.storageKey || `${meta.slug}:v1` }, sectors, phases, docs, projects, tiers, prereqs };
+const json = JSON.stringify(data).replace(/</g, '\\u003c');
+const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${meta.short} tech tree</title>
+<meta name="description" content="A hands-on Apache Flink roadmap from the JVM to production at 1B+ events, laid out as a tech tree.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Crect width='30' height='30' rx='7' fill='%230D2629'/%3E%3Ccircle cx='15' cy='8' r='4' fill='%23E6B53C'/%3E%3Ccircle cx='8' cy='22' r='4' fill='%23F5F0E3'/%3E%3Ccircle cx='22' cy='22' r='4' fill='%23F5F0E3'/%3E%3C/svg%3E">
+<style>${css}</style>
+</head>
+<body>
+<div id="app"></div>
+<script>window.DATA=${json};</script>
+<script>${js}</script>
+</body>
+</html>
+`;
+await writeFile(join(ROOT, 'index.html'), html);
+const count = f => phases.reduce((n, p) => n + p[f].length, 0);
+console.log(`index.html written (tech tree): ${Math.round(html.length / 1024)} KB · topics ${phases.length} · tiers ${tiers.length} · links ${Object.values(prereqs).flat().length} · docs ${docs.length} · exercises ${count('ex')} · further reading ${count('further')} · capstones ${projects.length}`);

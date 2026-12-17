@@ -1,0 +1,22 @@
+# build output
+target/
+*.class
+node_modules/
+
+# local data and databases
+*.db
+*.db-wal
+*.db-shm
+testdata/raw/
+
+# secrets: broker API keys and access tokens
+.env
+*.token
+secrets/
+
+# editors and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
