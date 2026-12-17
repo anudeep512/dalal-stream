@@ -17,6 +17,18 @@ const [mA, mB, tA, tB, mP] = await Promise.all(['topics-a.mjs', 'topics-b.mjs', 
 const groups = [g1, g2, g3, g4, g5, g6, mA, mB].filter(g => g.phases);
 const phases = groups.flatMap(g => g.phases).sort((a, b) => a.num.localeCompare(b.num));
 const marketNums = [...(mA.phases || []), ...(mB.phases || [])].map(p => p.num);
+// Finance track (added 2026-12-17): a glossary of every market term Dalal Stream touches, plus a reading path.
+const fin = async f => { const u = new URL('./finance/' + f, import.meta.url); return existsSync(u) ? await import(u.href) : {}; };
+const finMods = await Promise.all(['terms-a.mjs', 'terms-b.mjs', 'terms-c.mjs', 'terms-d.mjs', 'path.mjs'].map(fin));
+const finGroups = finMods.flatMap(m => m.groups || []);
+const finPath = finMods.flatMap(m => m.path || []);
+{ // drop dangling references so the page never links to nothing; duplicate ids keep the first definition
+  const seen = new Set();
+  for (const g of finGroups) g.terms = (g.terms || []).filter(t => t && t.id && !seen.has(t.id) && seen.add(t.id));
+  const nums = new Set(phases.map(p => p.num)), gids = new Set(finGroups.map(g => g.id));
+  for (const g of finGroups) for (const t of g.terms) { t.see = (t.see || []).filter(id => seen.has(id) && id !== t.id); t.topics = (t.topics || []).filter(n => nums.has(n)); }
+  for (const s of finPath) s.groups = (s.groups || []).filter(id => gids.has(id));
+}
 // Extra exercises live in their own modules and are appended, so existing tick keys (x:<num>:<index>) never move.
 for (const f of ["ex-extra-1.mjs","ex-extra-2.mjs"]) {
   const u = new URL('./' + f, import.meta.url);
@@ -31,6 +43,12 @@ const canon = s => {
   const k = s.toLowerCase();
   const inner = k.match(/^(?:firecrawl )?web \((.+)\)$/); if (inner) return canon(inner[1]);
   if (/^(firecrawl web|web|news)$/.test(k)) return 'Blogs';
+  // finance glossary channels
+  if (/varsity|zerodha/.test(k)) return 'Zerodha Varsity & support';
+  if (/sebi|nism|rbi|nsdl|amfi|regulator|pib/.test(k) && !/commentary/.test(k)) return 'Regulators (SEBI, RBI, NISM, AMFI)';
+  if (/legal|commentary/.test(k)) return 'Legal & regulatory commentary';
+  if (/learning|fintech|explainer|news|media/.test(k)) return 'Blogs';
+  if (/databento|glossar|vendor|wikipedia|investopedia|cfa|other ref|global/.test(k)) return 'Reference glossaries';
   if (/nse|bse|broker|exchange/.test(k)) return 'Exchange & broker docs';
   if (/youtube|talk|video/.test(k)) return 'YouTube & talks';
   if (/hacker/.test(k)) return 'Hacker News';
@@ -47,7 +65,7 @@ const canon = s => {
   return s;
 };
 const acc = new Map();
-for (const m of [...groups, caps, tA, tB, mP]) for (const [ch, what, n] of m.searched || []) {
+for (const m of [...groups, caps, tA, tB, mP, ...finMods]) for (const [ch, what, n] of m.searched || []) {
   const c = canon(String(ch)); const e = acc.get(c) || { what: new Set(), n: 0 };
   String(what).split(/;\s*/).filter(Boolean).forEach(w => e.what.add(w.trim())); e.n += Number(n) || 0; acc.set(c, e);
 }
@@ -128,4 +146,5 @@ export default {
   phases,
   docs,
   projects: [...caps.projects, ...(mP.projects || [])],
+  finance: { groups: finGroups, path: finPath },
 };

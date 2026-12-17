@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 const SRC = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(SRC, '..');
 const load = f => import(pathToFileURL(join(SRC, 'data', f)).href);
-const { meta, sectors, phases, docs, projects } = (await load('index.mjs')).default;
+const { meta, sectors, phases, docs, projects, finance = { groups: [], path: [] } } = (await load('index.mjs')).default;
 const { tiers, prereqs } = await load('tree.mjs');
 
 const errs = [];
@@ -28,7 +28,7 @@ if (errs.length) { errs.forEach(e => console.error('error:', e)); process.exit(1
 
 const css = (await readFile(join(SRC, 'tree.css'), 'utf8'));
 const js = await readFile(join(SRC, 'tree.js'), 'utf8');
-const data = { meta: { ...meta, storageKey: meta.storageKey || `${meta.slug}:v1` }, sectors, phases, docs, projects, tiers, prereqs };
+const data = { meta: { ...meta, storageKey: meta.storageKey || `${meta.slug}:v1` }, sectors, phases, docs, projects, tiers, prereqs, finance };
 const json = JSON.stringify(data).replace(/</g, '\\u003c');
 const html = `<!doctype html>
 <html lang="en">
@@ -49,4 +49,4 @@ const html = `<!doctype html>
 `;
 await writeFile(join(ROOT, 'index.html'), html);
 const count = f => phases.reduce((n, p) => n + p[f].length, 0);
-console.log(`index.html written (tech tree): ${Math.round(html.length / 1024)} KB · topics ${phases.length} · tiers ${tiers.length} · links ${Object.values(prereqs).flat().length} · docs ${docs.length} · exercises ${count('ex')} · further reading ${count('further')} · capstones ${projects.length}`);
+console.log(`index.html written (tech tree): ${Math.round(html.length / 1024)} KB · topics ${phases.length} · tiers ${tiers.length} · links ${Object.values(prereqs).flat().length} · docs ${docs.length} · exercises ${count('ex')} · further reading ${count('further')} · capstones ${projects.length} · finance terms ${finance.groups.reduce((n, g) => n + g.terms.length, 0)} in ${finance.groups.length} groups`);
