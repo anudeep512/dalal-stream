@@ -44,7 +44,6 @@ if (finance.groups.length) {
 const problems = await loadProblems(join(SRC, 'data', 'problems'), { phases, projects });
 errs.push(...problems.errs);
 errs.push(...await loadLessons(join(SRC, 'data', 'lessons'), phases, new Set(problems.list.map(p => p.slug))));
-if (process.argv.includes('--partial')) { for (const e of errs.splice(0)) if (!/is missing$/.test(e)) errs.push(e); for (const p of phases) if (!p.sub.every(s => s.lesson)) p.sub = null; }
 if (errs.length) { errs.forEach(e => console.error('error:', e)); process.exit(1); }
 
 const css = (await readFile(join(SRC, 'tree.css'), 'utf8'));

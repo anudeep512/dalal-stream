@@ -303,7 +303,7 @@ sqlite> PRAGMA journal_mode;`],
       ['TOOL', 'flox: record a tape', 'https://flox-foundation.github.io/flox/how-to/tape-record/', 'Record format that drives backtests unchanged'],
       ['FORUM', 'user@flink: per-partition watermarking, idleness and backfills', 'https://mail-archive.com/user@flink.apache.org/msg46828.html', 'Why idleness hurts during backfill'],
       ['PAPER', 'DEBS 2022 Grand Challenge solution on financial event streams with Flink', 'https://vgate.cs.ucy.ac.cy/debs2022/pdfs/debs2022-07.pdf', 'Tens of millions of market events, evaluated by replay'],
-      ['BOOK', 'Stream Processing with Apache Flink (Hueske, Kalavri)', 'https://www.oreilly.com/library/view/-/9781491974285/', 'Chapters on time, watermarks and testing'],
+      ['BOOK', 'Stream Processing with Apache Flink (Hueske, Kalavri), chapter 6: Time-Based and Window Operators', 'https://www.oreilly.com/library/view/stream-processing-with/9781491974285/ch06.html', 'Sections: Assigning Timestamps and Generating Watermarks; Watermarks, Latency, and Completeness; Handling Late Data'],
     ],
     sub: [
       { t: 'Recording trading days', pts: ['Parquet/JSONL per topic per IST day', 'FileSink, bulk formats, rolling on checkpoint', 'three timestamps per record'],

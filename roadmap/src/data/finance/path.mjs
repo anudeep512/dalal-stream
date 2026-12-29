@@ -57,13 +57,13 @@ export const path = [
     links: [
       ['COURSE', 'Zerodha Varsity: Options Theory for Professional Trading', V + 'module/option-theory/', 'Calls, puts, moneyness, Greeks, Black–Scholes and volatility, in that order.'],
       ['COURSE', 'Zerodha Varsity: Option Strategies', V + 'module/option-strategies/', 'Spreads, straddles and strangles, after the theory module.'],
-      ['BOOK', 'Hull: Options, Futures, and Other Derivatives (11th ed.)', 'https://www.pearson.com/store/p/options-futures-and-other-derivatives/P100003054007/9780136939979', 'The standard textbook; use it for Black–Scholes, the Greeks and volatility smiles.'],
+      ['BOOK', 'Hull: Options, Futures, and Other Derivatives (11th ed.)', 'https://www.pearson.com/store/p/options-futures-and-other-derivatives/P100003054007/9780136939979', 'Chapter 10 Mechanics of Options Markets; chapter 15, sections 15.8 (pricing formulas) and 15.11 (implied volatilities); chapter 19, sections 19.4 to 19.9 (the Greeks); chapter 20, sections 20.1 and 20.3 (volatility smiles).'],
     ] },
   { t: 'Market microstructure and order books',
     note: 'You will understand how matching engines, depth feeds, TBT data and order-book signals work, which is what topic 30 builds in Flink.',
     groups: ['micro', 'orders'],
     links: [
-      ['BOOK', 'Harris: Trading and Exchanges, Market Microstructure for Practitioners', 'https://ideas.repec.org/b/oxp/obooks/9780195144703.html', 'The classic practitioner book on order types, liquidity, dealers and market structure.'],
+      ['BOOK', 'Harris: Trading and Exchanges, Market Microstructure for Practitioners', 'https://ideas.repec.org/b/oxp/obooks/9780195144703.html', 'Chapter 6 Order-driven Markets and chapter 14 Bid/Ask Spreads. Section titles inside the chapters could not be checked.'],
       ['DOCS', 'Zerodha Varsity: The 20 market depth (level 3 data) window', V + 'chapter/supplementary-note-the-20-market-depth/', 'Reading depth to estimate fills, from an Indian broker.'],
       ['DOCS', 'NSE: real-time data subscription', 'https://www.nseindia.com/static/market-data/real-time-data-subscription', 'NSE\'s Level 1, 2, 3 and TBT products and who can get them.'],
       ['DOCS', 'Databento: market microstructure guide', 'https://databento.com/microstructure', 'Short entries on MBO, MBP, matching engines, latency and spoofing.'],
