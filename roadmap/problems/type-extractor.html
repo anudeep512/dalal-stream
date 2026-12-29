@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build a tiny TypeExtractor · problem statement</title>
+<style>:root{--board:#0D2629;--card:#F5F0E3;--card-2:#EAE3D1;--ink:#0F1E1F;--ink-2:#45504F;--ink-3:#5F6A69;--gold:#E6B53C;--rule:#D6CDB8;
+  --disp:"Bahnschrift","DIN Alternate","D-DIN","Barlow","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html{background:var(--board);color:var(--ink);font:400 16px/1.6 var(--body);-webkit-text-size-adjust:100%}
+body{margin:0;padding:0 16px 48px}
+header{max-width:820px;margin:0 auto;padding:16px 0}
+.back{color:#F5F0E3;font:600 15px/1 var(--disp);text-decoration:none;display:inline-block;padding:8px 0}
+.back:hover{color:var(--gold)}
+main{max-width:820px;margin:0 auto;background:var(--card);border-radius:16px;border-top:6px solid var(--accent);padding:28px 36px 40px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;font:600 13px/1.4 var(--disp)}
+.crumbs a{color:var(--accent-ink)}
+h1{margin:12px 0 18px;font:700 clamp(28px,5vw,40px)/1.1 var(--disp)}
+h2{margin:34px 0 10px;font:700 23px/1.2 var(--disp)}
+h3{margin:28px 0 8px;font:700 18px/1.3 var(--disp);color:var(--accent-ink)}
+h4{margin:20px 0 6px;font:700 16px/1.3 var(--disp)}
+p,ul,ol{margin:0 0 14px}
+.lead{font-size:18px;color:var(--ink-2)}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+a{color:var(--accent-ink)}
+code{font:500 .88em/1.4 var(--mono);background:var(--card-2);border-radius:4px;padding:.08em .35em;overflow-wrap:anywhere}
+pre{margin:0 0 16px;padding:14px 16px;background:var(--ink);color:#F5F0E3;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:13.5px;line-height:1.55;overflow-wrap:normal}
+blockquote{margin:0 0 16px;padding:10px 16px;background:var(--card-2);border-radius:10px}
+.tw{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule)}
+th{font:700 14px/1.3 var(--disp);color:var(--ink-2)}
+.origin{margin-top:40px;border-top:1px solid var(--rule)}
+.tasks{list-style:none;padding:0}
+.tasks>li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.tasks>li:last-child{border-bottom:0}
+.tasks>li>div{flex:1;min-width:0}
+.tasks p{margin:3px 0 0;color:var(--ink-2);font-size:15px}
+.tasks small{font:600 12px/1 var(--mono);color:var(--ink-3)}
+.ck{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent-ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-width:600px){main{padding:22px 18px 30px}}
+</style>
+</head>
+<body style="--accent:#4F9C8B;--accent-ink:#2B6B5D">
+<header><a class="back" href="../index.html#/t/00">← Back to the roadmap</a></header>
+<main>
+<nav class="crumbs" aria-label="Topics"><a href="../index.html#/t/00">P00 · Java, the JVM and concurrency underneath Flink</a></nav>
+<h1>Build a tiny TypeExtractor</h1>
+
+<h2>The problem</h2>
+<p>A Dalal Stream job turns lines of text into ticks:</p>
+<pre><code>ticks = lines.map(new ParseTick());   // ParseTick implements MapFunction&lt;String, Tick&gt;</code></pre>
+<p>Flink must send each <code>Tick</code> to other machines, so it needs a serializer for <code>Tick</code>. It has to choose one <b>before any data flows</b>, when all it has is the <code>ParseTick</code> object. So it asks:</p>
+<blockquote>Given this function object, what type does it produce?</blockquote>
+<p>Java erases generics from running code, but class files keep the generic types that were <em>declared</em>. Your extractor reads those declarations and answers the question.</p>
+<h2>What you build</h2>
+<p>One method. Everything else is a private helper.</p>
+<pre><code>public static String getMapReturnType(MapFunction&lt;?, ?&gt; function)</code></pre>
+<pre><code>getMapReturnType(new ParseTick())
+// &quot;POJO&lt;Tick&gt;{levels: LIST&lt;Integer&gt;, price: double, side: ENUM&lt;Side&gt;, symbol: String}&quot;</code></pre>
+<ul><li>Start from <code>function.getClass()</code>. You need no paths, class names or class loader.</li><li>Describe only the output type (<code>OUT</code>). Ignore the input type and the methods of the class.</li><li>Do not call <code>map()</code>. Do not use Flink's own classes.</li></ul>
+<h2>How the stages work</h2>
+<p>There are 9 stages. Each adds one ability to the <b>same method</b>, and all earlier examples must keep working. After stage 2 you will have the two helpers that the rest builds on:</p>
+<div class="tw"><table><thead><tr><th>Helper</th><th>Question it answers</th><th>Grows in stages</th></tr></thead><tbody><tr><td><code>findOutputType(Class&lt;?&gt;)</code> returns <code>Type</code></td><td>Which type was given for <code>OUT</code>?</td><td>1, 6, 8</td></tr><tr><td><code>describe(Type)</code> returns <code>String</code></td><td>How do I print this type?</td><td>1, 2, 3, 4, 5, 7, 8</td></tr></tbody></table></div>
+<p>The cases are in the <code>scratch</code> project, under <code>src/test/java/com/scratch/typeextractor/cases</code>, one file per stage. Each has an <code>EXPECTED</code> map from function object to result. Stage 8 also lists the functions that must throw, and stage 9 maps hints to results.</p>
+<h2>Stage 1: a simple output type</h2>
+<p>Find the <code>MapFunction&lt;IN, OUT&gt;</code> that the class implements, and print its second type argument.</p>
+<pre><code>class Upper  implements MapFunction&lt;String, String&gt;
+class Length implements Comparable&lt;Length&gt;, MapFunction&lt;String, Integer&gt;</code></pre>
+<div class="tw"><table><thead><tr><th>Function</th><th>Result</th></tr></thead><tbody><tr><td><code>Upper</code></td><td><code>String</code></td></tr><tr><td><code>Length</code></td><td><code>Integer</code></td></tr></tbody></table></div>
+<ul><li><code>String</code> and the boxed types (<code>Integer</code>, <code>Long</code>, <code>Double</code>, ...) print their simple name.</li><li><code>Length</code> is there because <code>MapFunction</code> is not always the first interface.</li></ul>
+<p><b>You need:</b> <code>Class.getGenericInterfaces()</code>, <code>ParameterizedType.getRawType()</code>, <code>ParameterizedType.getActualTypeArguments()</code></p>
+<h2>Stage 2: lists and maps</h2>
+<p>The output type can contain other types, to any depth. This is where <code>describe</code> becomes recursive.</p>
+<pre><code>class Split implements MapFunction&lt;String, List&lt;String&gt;&gt;
+class Count implements MapFunction&lt;String, Map&lt;String, Long&gt;&gt;
+class Group implements MapFunction&lt;String, Map&lt;String, List&lt;Map&lt;String, Long&gt;&gt;&gt;&gt;</code></pre>
+<div class="tw"><table><thead><tr><th>Function</th><th>Result</th></tr></thead><tbody><tr><td><code>Split</code></td><td><code>LIST&lt;String&gt;</code></td></tr><tr><td><code>Count</code></td><td><code>MAP&lt;String, Long&gt;</code></td></tr><tr><td><code>Group</code></td><td><code>MAP&lt;String, LIST&lt;MAP&lt;String, Long&gt;&gt;&gt;</code></td></tr></tbody></table></div>
+<p><b>Think about:</b> why must <code>describe</code> take a <code>Type</code> and not a <code>Class&lt;?&gt;</code>?</p>
+<h2>Stage 3: arrays, enums and everything else</h2>
+<pre><code>class ToSide  implements MapFunction&lt;String, Side&gt;              // enum Side { BUY, SELL }
+class Words   implements MapFunction&lt;String, String[]&gt;
+class Volumes implements MapFunction&lt;String, int[]&gt;
+class Buckets implements MapFunction&lt;String, List&lt;String&gt;[]&gt;
+class Maybe   implements MapFunction&lt;String, Optional&lt;String&gt;&gt;
+class RawList implements MapFunction&lt;String, List&gt;              // no type argument</code></pre>
+<div class="tw"><table><thead><tr><th>Function</th><th>Result</th></tr></thead><tbody><tr><td><code>ToSide</code></td><td><code>ENUM&lt;Side&gt;</code></td></tr><tr><td><code>Words</code></td><td><code>ARRAY&lt;String&gt;</code></td></tr><tr><td><code>Volumes</code></td><td><code>ARRAY&lt;int&gt;</code></td></tr><tr><td><code>Buckets</code></td><td><code>ARRAY&lt;LIST&lt;String&gt;&gt;</code></td></tr><tr><td><code>Maybe</code></td><td><code>GENERIC&lt;Optional&gt;</code></td></tr><tr><td><code>RawList</code></td><td><code>GENERIC&lt;List&gt;</code></td></tr></tbody></table></div>
+<ul><li>Primitives keep their own name: <code>int</code>, not <code>Integer</code>.</li><li><code>GENERIC&lt;Name&gt;</code> means &quot;I have no rule for this&quot;. In Flink these types go to the slower Kryo serializer.</li></ul>
+<p><b>You need:</b> <code>Class.getComponentType()</code>, <code>GenericArrayType</code></p>
+<p><b>Think about:</b> why is <code>String[]</code> a <code>Class</code>, but <code>List&lt;String&gt;[]</code> is not?</p>
+<h2>Stage 4: POJOs</h2>
+<p>A plain data class is described field by field, using <code>describe</code> again for each field.</p>
+<pre><code>public class Tick {
+    public String symbol;
+    public double price;
+    public Side side;
+    public List&lt;Integer&gt; levels;
+    public static int seen;
+    public transient int cached;
+}
+
+public class Order {
+    public Tick tick;
+    public int lots;
+}
+
+class ParseTick  implements MapFunction&lt;String, Tick&gt;
+class ParseTicks implements MapFunction&lt;String, List&lt;Tick&gt;&gt;
+class ParseOrder implements MapFunction&lt;String, Order&gt;</code></pre>
+<div class="tw"><table><thead><tr><th>Function</th><th>Result</th></tr></thead><tbody><tr><td><code>ParseTick</code></td><td><code>POJO&lt;Tick&gt;{levels: LIST&lt;Integer&gt;, price: double, side: ENUM&lt;Side&gt;, symbol: String}</code></td></tr><tr><td><code>ParseTicks</code></td><td><code>LIST&lt;</code> the <code>Tick</code> text above <code>&gt;</code></td></tr><tr><td><code>ParseOrder</code></td><td><code>POJO&lt;Order&gt;{lots: int, tick:</code> the <code>Tick</code> text above <code>}</code></td></tr></tbody></table></div>
+<ul><li>Skip <code>static</code>, <code>transient</code> and synthetic fields.</li><li>Sort the fields by name. Java does not promise an order for <code>getDeclaredFields()</code>, and Flink sorts them too.</li></ul>
+<p>If <code>describe</code> was built well in stage 2, <code>ParseTicks</code> works without extra code.</p>
+<h2>Stage 5: when is a class a POJO?</h2>
+<p>A class is a POJO only if <b>all</b> of these hold. Otherwise the whole class prints <code>GENERIC&lt;Name&gt;</code>.</p>
+<ol><li>The class is public.</li><li>It has a public no-argument constructor.</li><li>It has at least one field that is not skipped.</li><li>Each of those fields is public, or has a public <code>getX()</code> and <code>setX(...)</code>.</li></ol>
+<p>Two more rules:</p>
+<ul><li>Fields inherited from superclasses count.</li><li>A class met again <b>inside itself</b> prints <code>GENERIC&lt;Name&gt;</code>. Without this, <code>Node</code> never ends.</li></ul>
+<div class="tw"><table><thead><tr><th>Output class</th><th>Result</th></tr></thead><tbody><tr><td><code>Bean</code>: private <code>int volume</code>, with getter and setter</td><td><code>POJO&lt;Bean&gt;{volume: int}</code></td></tr><tr><td><code>NoSetter</code>: private <code>int volume</code>, getter only</td><td><code>GENERIC&lt;NoSetter&gt;</code></td></tr><tr><td><code>NoDefaultConstructor</code>: only constructor takes a <code>String</code></td><td><code>GENERIC&lt;NoDefaultConstructor&gt;</code></td></tr><tr><td><code>NotPublic</code>: class is not public</td><td><code>GENERIC&lt;NotPublic&gt;</code></td></tr><tr><td><code>Trade extends Bean</code>: adds public <code>String symbol</code></td><td><code>POJO&lt;Trade&gt;{symbol: String, volume: int}</code></td></tr><tr><td><code>Node</code>: public <code>int value</code>, public <code>Node next</code></td><td><code>POJO&lt;Node&gt;{next: GENERIC&lt;Node&gt;, value: int}</code></td></tr><tr><td><code>Pair</code>: public <code>Bean first</code>, public <code>Bean second</code></td><td><code>POJO&lt;Pair&gt;{first: POJO&lt;Bean&gt;{volume: int}, second: POJO&lt;Bean&gt;{volume: int}}</code></td></tr></tbody></table></div>
+<p><b>Think about:</b> <code>Node</code> and <code>Pair</code> both meet a class twice. What is different?</p>
+<h2>Stage 6: climb the class hierarchy</h2>
+<p>So far every function implemented <code>MapFunction</code> directly. Now the types are spread over several classes. This is the heart of the real <code>TypeExtractor</code>.</p>
+<pre><code>class LoudUpper extends Upper
+
+class ToList&lt;T&gt; implements MapFunction&lt;T, List&lt;T&gt;&gt;
+class StringToList extends ToList&lt;String&gt;
+
+interface Reversed&lt;A, B&gt; extends MapFunction&lt;B, A&gt;
+abstract class Middle&lt;X, Y&gt; implements Reversed&lt;List&lt;X&gt;, Y&gt;
+class Swapped extends Middle&lt;Integer, String&gt;</code></pre>
+<div class="tw"><table><thead><tr><th>Function</th><th>Result</th></tr></thead><tbody><tr><td><code>LoudUpper</code></td><td><code>String</code></td></tr><tr><td><code>StringToList</code></td><td><code>LIST&lt;String&gt;</code></td></tr><tr><td><code>Swapped</code></td><td><code>LIST&lt;Integer&gt;</code></td></tr></tbody></table></div>
+<ul><li>Climb through superclasses <b>and</b> superinterfaces until you reach <code>MapFunction</code>.</li><li>On the way, remember what each type variable stands for. Do <code>Swapped</code> on paper first:</li></ul>
+<pre><code>Swapped    X = Integer      Y = String
+Middle     A = List&lt;X&gt;      B = Y
+Reversed   IN = B           OUT = A
+                            OUT = A = List&lt;X&gt; = List&lt;Integer&gt;</code></pre>
+<p><b>You need:</b> <code>Class.getGenericSuperclass()</code>, <code>Class.getTypeParameters()</code>, <code>TypeVariable</code>, and a <code>Map&lt;TypeVariable&lt;?&gt;, Type&gt;</code></p>
+<p><b>Think about:</b> why is the variable's name (<code>&quot;T&quot;</code>) a bad key for that map?</p>
+<h2>Stage 7: generic POJOs</h2>
+<p>Type variables also appear in fields. Use the same map from stage 6.</p>
+<pre><code>public class Box&lt;T&gt; { public T value; }
+public class NamedBox extends Box&lt;Long&gt; { public String name; }
+
+class BoxString  implements MapFunction&lt;String, Box&lt;String&gt;&gt;
+class ToNamedBox implements MapFunction&lt;String, NamedBox&gt;
+
+class ToBox&lt;T&gt; implements MapFunction&lt;T, Box&lt;List&lt;T&gt;&gt;&gt;
+class IntToBox extends ToBox&lt;Integer&gt;</code></pre>
+<div class="tw"><table><thead><tr><th>Function</th><th>Result</th></tr></thead><tbody><tr><td><code>BoxString</code></td><td><code>POJO&lt;Box&gt;{value: String}</code></td></tr><tr><td><code>ToNamedBox</code></td><td><code>POJO&lt;NamedBox&gt;{name: String, value: Long}</code></td></tr><tr><td><code>IntToBox</code></td><td><code>POJO&lt;Box&gt;{value: LIST&lt;Integer&gt;}</code></td></tr></tbody></table></div>
+<p><code>IntToBox</code> has two different variables that are both named <code>T</code>. It fails if you used names as keys.</p>
+<h2>Stage 8: admit when the type is gone</h2>
+<p>Sometimes nothing in the class files says what the type is. Throw your own <code>InvalidTypesException</code> (a <code>RuntimeException</code>) instead of guessing. The message must name the variable and the function class, and suggest a fix.</p>
+<div class="tw"><table><thead><tr><th>Function</th><th>Variable that is unknown</th></tr></thead><tbody><tr><td><code>new Identity&lt;String&gt;()</code>, where <code>Identity&lt;T&gt; implements MapFunction&lt;T, T&gt;</code></td><td><code>T</code></td></tr><tr><td><code>new ToList&lt;String&gt;()</code></td><td><code>T</code></td></tr><tr><td><code>RawFn implements MapFunction</code> (no type arguments)</td><td><code>OUT</code></td></tr><tr><td>the lambda <code>s -&gt; s.length()</code></td><td><code>OUT</code></td></tr></tbody></table></div>
+<p><b>Think about:</b> <code>new ToList&lt;String&gt;()</code> fails, but <code>new ToList&lt;String&gt;() {}</code> works. Why do two braces make the difference?</p>
+<h2>Stage 9: let the caller help</h2>
+<p>This is what <code>.returns(...)</code> does in Flink.</p>
+<pre><code>public static String getMapReturnType(MapFunction&lt;?, ?&gt; function, TypeHint&lt;?&gt; hint)</code></pre>
+<pre><code>getMapReturnType(new ToList&lt;String&gt;(), new TypeHint&lt;List&lt;String&gt;&gt;() {})   // &quot;LIST&lt;String&gt;&quot;</code></pre>
+<ul><li>The hint replaces extraction, so it also works for lambdas.</li><li>A hint can be broken too. This one must throw, because <code>T</code> is still unknown:</li></ul>
+<pre><code>static &lt;T&gt; TypeHint&lt;List&lt;T&gt;&gt; hint() { return new TypeHint&lt;List&lt;T&gt;&gt;() {}; }</code></pre>
+<p>If stage 6 can climb to <em>any</em> target class and not only <code>MapFunction</code>, this stage is a few lines.</p>
+<h2>You are done when</h2>
+<ul><li>All examples from all 9 stages pass together.</li><li>There is <b>one</b> <code>describe</code> and <b>one</b> climbing method, with no copy for hints or fields.</li><li>You can explain, without running it, what <code>Swapped</code> prints and why the lambda fails.</li></ul>
+<h2>Then read the real one</h2>
+<p>Open Flink's <code>TypeExtractor</code> and find the code that does your stage 4 (<code>analyzePojo</code>), stage 5 (<code>isValidPojoField</code>, <code>countTypeInHierarchy</code>) and stage 6 (<code>materializeTypeVariable</code>).</p>
+<p>Your version differs from Flink 2.4.0 on purpose, to keep the rules simple:</p>
+<div class="tw"><table><thead><tr><th>Case</th><th>Yours</th><th>Flink 2.4.0</th></tr></thead><tbody><tr><td><code>int</code> field</td><td><code>int</code></td><td>the same type as <code>Integer</code></td></tr><tr><td><code>Group</code>, <code>StringToList</code>, <code>Swapped</code></td><td>full nested type</td><td><code>GenericType&lt;Map&gt;</code> or <code>GenericType&lt;List&gt;</code>: its list and map support needs plain classes as elements</td></tr><tr><td><code>new ToList&lt;String&gt;()</code></td><td>throws</td><td><code>GenericType&lt;List&gt;</code>, no error</td></tr><tr><td>the lambda <code>s -&gt; s.length()</code></td><td>throws</td><td><code>Integer</code>, which it reads from the serialized lambda</td></tr><tr><td>a lambda returning <code>List&lt;String&gt;</code></td><td>throws</td><td>throws</td></tr><tr><td><code>new Identity&lt;String&gt;()</code></td><td>throws</td><td>works if you pass it the input type</td></tr></tbody></table></div>
+<p><b>Extra challenge:</b> add <code>getMapReturnType(function, inputType)</code>, so that <code>Identity</code> works when the caller says the input is <code>String</code>.</p>
+
+</main>
+<script>
+(() => { // same storage and keys as the roadmap page, so ticks stay in step
+  const K = "flink-atlas:v1", read = () => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch { return {}; } };
+  const boxes = [...document.querySelectorAll('.ck')], paint = () => { const s = read(); boxes.forEach(b => { b.checked = !!s[b.dataset.k]; }); };
+  boxes.forEach(b => b.addEventListener('change', () => { const s = read(); if (b.checked) s[b.dataset.k] = 1; else delete s[b.dataset.k]; try { localStorage.setItem(K, JSON.stringify(s)); } catch {} }));
+  addEventListener('storage', paint); addEventListener('pageshow', paint); paint();
+})();
+</script>
+</body>
+</html>

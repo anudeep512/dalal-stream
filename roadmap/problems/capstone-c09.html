@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exactly-once without transactions · problem statement</title>
+<style>:root{--board:#0D2629;--card:#F5F0E3;--card-2:#EAE3D1;--ink:#0F1E1F;--ink-2:#45504F;--ink-3:#5F6A69;--gold:#E6B53C;--rule:#D6CDB8;
+  --disp:"Bahnschrift","DIN Alternate","D-DIN","Barlow","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html{background:var(--board);color:var(--ink);font:400 16px/1.6 var(--body);-webkit-text-size-adjust:100%}
+body{margin:0;padding:0 16px 48px}
+header{max-width:820px;margin:0 auto;padding:16px 0}
+.back{color:#F5F0E3;font:600 15px/1 var(--disp);text-decoration:none;display:inline-block;padding:8px 0}
+.back:hover{color:var(--gold)}
+main{max-width:820px;margin:0 auto;background:var(--card);border-radius:16px;border-top:6px solid var(--accent);padding:28px 36px 40px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;font:600 13px/1.4 var(--disp)}
+.crumbs a{color:var(--accent-ink)}
+h1{margin:12px 0 18px;font:700 clamp(28px,5vw,40px)/1.1 var(--disp)}
+h2{margin:34px 0 10px;font:700 23px/1.2 var(--disp)}
+h3{margin:28px 0 8px;font:700 18px/1.3 var(--disp);color:var(--accent-ink)}
+h4{margin:20px 0 6px;font:700 16px/1.3 var(--disp)}
+p,ul,ol{margin:0 0 14px}
+.lead{font-size:18px;color:var(--ink-2)}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+a{color:var(--accent-ink)}
+code{font:500 .88em/1.4 var(--mono);background:var(--card-2);border-radius:4px;padding:.08em .35em;overflow-wrap:anywhere}
+pre{margin:0 0 16px;padding:14px 16px;background:var(--ink);color:#F5F0E3;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:13.5px;line-height:1.55;overflow-wrap:normal}
+blockquote{margin:0 0 16px;padding:10px 16px;background:var(--card-2);border-radius:10px}
+.tw{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule)}
+th{font:700 14px/1.3 var(--disp);color:var(--ink-2)}
+.origin{margin-top:40px;border-top:1px solid var(--rule)}
+.tasks{list-style:none;padding:0}
+.tasks>li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.tasks>li:last-child{border-bottom:0}
+.tasks>li>div{flex:1;min-width:0}
+.tasks p{margin:3px 0 0;color:var(--ink-2);font-size:15px}
+.tasks small{font:600 12px/1 var(--mono);color:var(--ink-3)}
+.ck{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent-ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-width:600px){main{padding:22px 18px 30px}}
+</style>
+</head>
+<body style="--accent:#5679C9;--accent-ink:#2F4F9A">
+<header><a class="back" href="../index.html#/capstones">← Back to the roadmap</a></header>
+<main>
+<nav class="crumbs" aria-label="Topics"><a href="../index.html#/capstones">Capstones</a><span>C09</span></nav>
+<h1>Exactly-once without transactions</h1>
+<p class="lead">Write a FLIP-27 source and a Sink V2 sink for a store with no transactions (for example Redis Streams, NATS or a plain S3 prefix) that still gives end-to-end exactly-once using epoch fencing and idempotent commits.</p>
+<h2>The problem</h2>
+<p>Many stores have no transactions. All you get is &quot;write this under that name&quot;, and sometimes &quot;but only if it does not exist yet&quot;. Build exactly-once on top of that.</p>
+<h2>What you build</h2>
+<p>A source and a sink for a store of your choice, for example a folder in S3:</p>
+<pre><code>data/epoch-17/writer-0.jsonl      written, but nobody reads it yet
+commits/17.json                   lists the files. When it exists, epoch 17 is visible</code></pre>
+<h2>Three attacks to survive</h2>
+<div class="tw"><table><thead><tr><th>Attack</th><th>Defence</th></tr></thead><tbody><tr><td>the commit is sent twice</td><td>the name <code>17.json</code> can exist only once</td></tr><tr><td>an old process wakes up and commits epoch 17 again with other files</td><td>a fencing number, which rises with each start</td></tr><tr><td>the job restarts from an older savepoint</td><td>decide what happens to epochs that are visible already</td></tr></tbody></table></div>
+<p>The third has no perfect answer. Say what your connector does.</p>
+<h2>How to check it</h2>
+<p>Readers see each record once, after kills at every step of the writer and the committer.</p>
+<h2>Build these first</h2>
+<p><a href="two-phase-sink.html">Two-phase commit with crashes</a>, <a href="file-log-source.html">file log source</a>.</p>
+<h2>Milestones</h2><p>Finish them in order. Each one must keep the earlier ones passing.</p><ol class="tasks"><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C09:0" aria-label="Done"><div><p>FLIP-27 source with splits, enumerator checkpoint serializer and dynamic split discovery</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C09:1" aria-label="Done"><div><p>Sink writer that stages data per checkpoint and a committer that publishes with an epoch fence and idempotent keys</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C09:2" aria-label="Done"><div><p>Pass the connector testing framework suites for source and sink semantics</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C09:3" aria-label="Done"><div><p>Fault test: kill writers between pre-commit and commit, restore old savepoints, run zombie writers; the checker sees no loss and no duplicates</p></div></li></ol><h2>What makes it hard</h2><p>You design split enumeration and checkpointed reader state through <code>SplitEnumerator</code>, <code>SourceReaderBase</code> and the <code>OperatorCoordinator</code>, and a committer via <code>SupportsCommitter</code> and <code>CommittingSinkWriter</code> whose commits are idempotent and fenced by a checkpoint-derived epoch so zombie writers from older attempts cannot publish.</p><h2>References</h2><ul><li><a href="https://cwiki.apache.org/confluence/display/FLINK/FLIP-27:+Refactor+Source+Interface" target="_blank" rel="noopener">FLIP-27: Refactor Source Interface</a></li><li><a href="https://cwiki.apache.org/confluence/display/FLINK/FLIP-191:+Extend+unified+Sink+interface+to+support+small+file+compaction" target="_blank" rel="noopener">FLIP-191: unified Sink interface with pre- and post-commit topologies</a></li><li><a href="https://cwiki.apache.org/confluence/display/KAFKA/KIP-98+-+Exactly+Once+Delivery+and+Transactional+Messaging" target="_blank" rel="noopener">KIP-98: exactly-once delivery and producer epoch fencing</a></li><li><a href="https://flink.apache.org/2023/05/03/howto-create-a-batch-source-with-the-new-source-framework" target="_blank" rel="noopener">Flink blog: how to create a batch source with the new Source framework</a></li></ul>
+</main>
+<script>
+(() => { // same storage and keys as the roadmap page, so ticks stay in step
+  const K = "flink-atlas:v1", read = () => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch { return {}; } };
+  const boxes = [...document.querySelectorAll('.ck')], paint = () => { const s = read(); boxes.forEach(b => { b.checked = !!s[b.dataset.k]; }); };
+  boxes.forEach(b => b.addEventListener('change', () => { const s = read(); if (b.checked) s[b.dataset.k] = 1; else delete s[b.dataset.k]; try { localStorage.setItem(K, JSON.stringify(s)); } catch {} }));
+  addEventListener('storage', paint); addEventListener('pageshow', paint); paint();
+})();
+</script>
+</body>
+</html>

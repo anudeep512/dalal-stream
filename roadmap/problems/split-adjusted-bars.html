@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily bars adjusted for splits · problem statement</title>
+<style>:root{--board:#0D2629;--card:#F5F0E3;--card-2:#EAE3D1;--ink:#0F1E1F;--ink-2:#45504F;--ink-3:#5F6A69;--gold:#E6B53C;--rule:#D6CDB8;
+  --disp:"Bahnschrift","DIN Alternate","D-DIN","Barlow","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html{background:var(--board);color:var(--ink);font:400 16px/1.6 var(--body);-webkit-text-size-adjust:100%}
+body{margin:0;padding:0 16px 48px}
+header{max-width:820px;margin:0 auto;padding:16px 0}
+.back{color:#F5F0E3;font:600 15px/1 var(--disp);text-decoration:none;display:inline-block;padding:8px 0}
+.back:hover{color:var(--gold)}
+main{max-width:820px;margin:0 auto;background:var(--card);border-radius:16px;border-top:6px solid var(--accent);padding:28px 36px 40px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;font:600 13px/1.4 var(--disp)}
+.crumbs a{color:var(--accent-ink)}
+h1{margin:12px 0 18px;font:700 clamp(28px,5vw,40px)/1.1 var(--disp)}
+h2{margin:34px 0 10px;font:700 23px/1.2 var(--disp)}
+h3{margin:28px 0 8px;font:700 18px/1.3 var(--disp);color:var(--accent-ink)}
+h4{margin:20px 0 6px;font:700 16px/1.3 var(--disp)}
+p,ul,ol{margin:0 0 14px}
+.lead{font-size:18px;color:var(--ink-2)}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+a{color:var(--accent-ink)}
+code{font:500 .88em/1.4 var(--mono);background:var(--card-2);border-radius:4px;padding:.08em .35em;overflow-wrap:anywhere}
+pre{margin:0 0 16px;padding:14px 16px;background:var(--ink);color:#F5F0E3;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:13.5px;line-height:1.55;overflow-wrap:normal}
+blockquote{margin:0 0 16px;padding:10px 16px;background:var(--card-2);border-radius:10px}
+.tw{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule)}
+th{font:700 14px/1.3 var(--disp);color:var(--ink-2)}
+.origin{margin-top:40px;border-top:1px solid var(--rule)}
+.tasks{list-style:none;padding:0}
+.tasks>li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.tasks>li:last-child{border-bottom:0}
+.tasks>li>div{flex:1;min-width:0}
+.tasks p{margin:3px 0 0;color:var(--ink-2);font-size:15px}
+.tasks small{font:600 12px/1 var(--mono);color:var(--ink-3)}
+.ck{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent-ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-width:600px){main{padding:22px 18px 30px}}
+</style>
+</head>
+<body style="--accent:#D69A1E;--accent-ink:#8A5F07">
+<header><a class="back" href="../index.html#/t/09">← Back to the roadmap</a></header>
+<main>
+<nav class="crumbs" aria-label="Topics"><a href="../index.html#/t/09">P09 · Streaming SQL runtime — changelogs, joins, aggregations, CEP and MATCH_RECOGNIZE</a><a href="../index.html#/t/29">M29 · Market SQL — Kafka tables, catalogs, temporal joins and SQLite outputs</a><a href="../index.html#/t/33">M33 · Corporate events intelligence — announcements, IPOs, corporate actions and surveillance with CEP and AI</a></nav>
+<h1>Daily bars adjusted for splits</h1>
+
+<h2>The problem</h2>
+<p>A stock closes at ₹1000. The next day, after a 1:5 split, it opens at ₹200. Nobody lost 80 %. To compare prices over time, all prices <em>before</em> the split must be divided by 5, and all volumes multiplied by 5.</p>
+<h2>What you build</h2>
+<p>A query or job that reads <code>bars_1d</code> and <code>corp_actions</code> and writes <code>bars_1d_adj</code>.</p>
+<p><code>factor(day) = product of the ratios of all splits with ex_date &gt; day</code></p>
+<h2>Example</h2>
+<p>Splits: 1:5 with ex-date 10 December, 1:2 with ex-date 20 December.</p>
+<div class="tw"><table><thead><tr><th>Day</th><th>Raw close</th><th>Raw volume</th><th>Factor</th><th>Adjusted close</th><th>Adjusted volume</th></tr></thead><tbody><tr><td>9 Dec</td><td>1000</td><td>100</td><td>10</td><td>100</td><td>1000</td></tr><tr><td>10 Dec</td><td>200</td><td>500</td><td>2</td><td>100</td><td>1000</td></tr><tr><td>20 Dec</td><td>100</td><td>1000</td><td>1</td><td>100</td><td>1000</td></tr></tbody></table></div>
+<p>On the ex-date itself the price is already the new one, so that day is not adjusted for its own split.</p>
+<h2>Stages</h2>
+<ol><li>The factor for one symbol, as a plain function. Test the table.</li><li>In SQL, look at which way time runs. <code>FOR SYSTEM_TIME AS OF</code> finds actions valid <b>at</b> the bar's time, but here you need the ones that come <b>after</b> it. Store a cumulative factor per symbol as versions, so that a temporal join can find it, or compute it with an ordinary join and an aggregate.</li><li>Bonus issues work like splits: 1:1 bonus means twice the shares, factor 2. Dividends are not included.</li><li>A split that is announced late must change bars that were already written.</li></ol>
+<h2>Done when</h2>
+<ul><li>The example passes.</li><li>For a stock with a known split, the adjusted closes show no jump at the ex-date.</li><li>Value traded, adjusted close × adjusted volume, equals the raw value for each day.</li></ul>
+<section class="origin"><h2>Tick it off on the roadmap</h2><p>These roadmap tasks are covered by this problem. A tick here also shows on the roadmap.</p><ul class="tasks"><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:09:30" aria-label="Done"><div><b>Split-adjusted daily bars</b> <small>P09</small><p>Temporal-join <code>bars_1d</code> with <code>corp_actions_src</code> to adjust prices before a split's ex-date. Done when a stock with a known 1:5 split shows continuous adjusted closes across the ex-date.</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:29:14" aria-label="Done"><div><b>Split-adjust with a temporal join</b> <small>M29</small><p>Join <code>md_ticks</code> to versioned <code>corp_actions</code> with <code>FOR SYSTEM_TIME AS OF t.ts</code>, adjusting prices by the split ratio. Bars around a real ex-date must be continuous.</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:33:17" aria-label="Done"><div><b>Corporate actions as versions</b> <small>M33</small><p>Declare <code>corp_actions</code> as a versioned table and temporal-join daily bars to get adjustment factors. After a 1:2 split, every pre-ex-date bar in <code>bars_1d</code> must be halved and volume doubled.</p></div></li></ul></section>
+</main>
+<script>
+(() => { // same storage and keys as the roadmap page, so ticks stay in step
+  const K = "flink-atlas:v1", read = () => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch { return {}; } };
+  const boxes = [...document.querySelectorAll('.ck')], paint = () => { const s = read(); boxes.forEach(b => { b.checked = !!s[b.dataset.k]; }); };
+  boxes.forEach(b => b.addEventListener('change', () => { const s = read(); if (b.checked) s[b.dataset.k] = 1; else delete s[b.dataset.k]; try { localStorage.setItem(K, JSON.stringify(s)); } catch {} }));
+  addEventListener('storage', paint); addEventListener('pageshow', paint); paint();
+})();
+</script>
+</body>
+</html>

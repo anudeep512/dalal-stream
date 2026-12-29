@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A partitioner for hot keys · problem statement</title>
+<style>:root{--board:#0D2629;--card:#F5F0E3;--card-2:#EAE3D1;--ink:#0F1E1F;--ink-2:#45504F;--ink-3:#5F6A69;--gold:#E6B53C;--rule:#D6CDB8;
+  --disp:"Bahnschrift","DIN Alternate","D-DIN","Barlow","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html{background:var(--board);color:var(--ink);font:400 16px/1.6 var(--body);-webkit-text-size-adjust:100%}
+body{margin:0;padding:0 16px 48px}
+header{max-width:820px;margin:0 auto;padding:16px 0}
+.back{color:#F5F0E3;font:600 15px/1 var(--disp);text-decoration:none;display:inline-block;padding:8px 0}
+.back:hover{color:var(--gold)}
+main{max-width:820px;margin:0 auto;background:var(--card);border-radius:16px;border-top:6px solid var(--accent);padding:28px 36px 40px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;font:600 13px/1.4 var(--disp)}
+.crumbs a{color:var(--accent-ink)}
+h1{margin:12px 0 18px;font:700 clamp(28px,5vw,40px)/1.1 var(--disp)}
+h2{margin:34px 0 10px;font:700 23px/1.2 var(--disp)}
+h3{margin:28px 0 8px;font:700 18px/1.3 var(--disp);color:var(--accent-ink)}
+h4{margin:20px 0 6px;font:700 16px/1.3 var(--disp)}
+p,ul,ol{margin:0 0 14px}
+.lead{font-size:18px;color:var(--ink-2)}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+a{color:var(--accent-ink)}
+code{font:500 .88em/1.4 var(--mono);background:var(--card-2);border-radius:4px;padding:.08em .35em;overflow-wrap:anywhere}
+pre{margin:0 0 16px;padding:14px 16px;background:var(--ink);color:#F5F0E3;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:13.5px;line-height:1.55;overflow-wrap:normal}
+blockquote{margin:0 0 16px;padding:10px 16px;background:var(--card-2);border-radius:10px}
+.tw{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule)}
+th{font:700 14px/1.3 var(--disp);color:var(--ink-2)}
+.origin{margin-top:40px;border-top:1px solid var(--rule)}
+.tasks{list-style:none;padding:0}
+.tasks>li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.tasks>li:last-child{border-bottom:0}
+.tasks>li>div{flex:1;min-width:0}
+.tasks p{margin:3px 0 0;color:var(--ink-2);font-size:15px}
+.tasks small{font:600 12px/1 var(--mono);color:var(--ink-3)}
+.ck{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent-ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-width:600px){main{padding:22px 18px 30px}}
+</style>
+</head>
+<body style="--accent:#D9693A;--accent-ink:#9A3F17">
+<header><a class="back" href="../index.html#/t/10">← Back to the roadmap</a></header>
+<main>
+<nav class="crumbs" aria-label="Topics"><a href="../index.html#/t/10">P10 · From program to graphs — Transformations, StreamGraph, JobGraph, ExecutionGraph and chaining</a></nav>
+<h1>A partitioner for hot keys</h1>
+
+<h2>The problem</h2>
+<p><code>keyBy</code> sends each key to one subtask. If one symbol makes up a third of all ticks, its subtask is busy while the others wait. Give the hot keys a subtask of their own and spread the rest.</p>
+<h2>What you build</h2>
+<pre><code>class HotKeyPartitioner implements Partitioner&lt;String&gt; {
+    HotKeyPartitioner(List&lt;String&gt; hotKeys)      // at most 3
+    public int partition(String key, int numPartitions)
+}</code></pre>
+<h2>Rules</h2>
+<div class="tw"><table><thead><tr><th>Key</th><th>Goes to</th></tr></thead><tbody><tr><td>hot key number <code>i</code></td><td>subtask <code>i</code></td></tr><tr><td>any other key</td><td>one of the subtasks after the hot ones, by hash</td></tr></tbody></table></div>
+<p>With hot keys <code>[NIFTY, BANKNIFTY, RELIANCE]</code> and 8 partitions, NIFTY goes to 0, BANKNIFTY to 1, RELIANCE to 2, and all other keys to 3 through 7.</p>
+<h2>Stages</h2>
+<ol><li>The partitioner as a pure function. Mind negative hash codes: <code>Math.abs(Integer.MIN_VALUE)</code> is negative.</li><li>What if there are fewer partitions than hot keys plus one? Define it, and test it.</li><li>A MiniCluster job on a skewed stream, once with <code>keyBy</code> and once with <code>partitionCustom</code>. Count records and read <code>busyTimeMsPerSecond</code> per subtask.</li><li><b>Try to use keyed state after it.</b> Save the error.</li></ol>
+<h2>Done when</h2>
+<ul><li>A table shows records per subtask for both versions, and the largest share went down.</li><li>You can explain in two sentences why keyed state cannot work here. Use the words <em>key group</em> and <em>rescale</em>.</li></ul>
+<h2>Think about</h2>
+<ul><li>One key is hotter than one subtask can handle. This partitioner does not help. What does? See <a href="salted-aggregation.html">salted aggregation</a>.</li></ul>
+<section class="origin"><h2>Tick it off on the roadmap</h2><p>This roadmap task is covered by this problem. A tick here also shows on the roadmap.</p><ul class="tasks"><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:10:21" aria-label="Done"><div><b>A hot-key partitioner, verified</b> <small>P10</small><p>Write a custom <code>Partitioner</code> used with <code>partitionCustom()</code> that routes the top 3 hot keys to dedicated subtasks and hashes the rest. Prove in a MiniCluster that the busy time across subtasks evens out compared to <code>keyBy</code>, and explain why you cannot keep keyed state behind it.</p></div></li></ul></section>
+</main>
+<script>
+(() => { // same storage and keys as the roadmap page, so ticks stay in step
+  const K = "flink-atlas:v1", read = () => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch { return {}; } };
+  const boxes = [...document.querySelectorAll('.ck')], paint = () => { const s = read(); boxes.forEach(b => { b.checked = !!s[b.dataset.k]; }); };
+  boxes.forEach(b => b.addEventListener('change', () => { const s = read(); if (b.checked) s[b.dataset.k] = 1; else delete s[b.dataset.k]; try { localStorage.setItem(K, JSON.stringify(s)); } catch {} }));
+  addEventListener('storage', paint); addEventListener('pageshow', paint); paint();
+})();
+</script>
+</body>
+</html>

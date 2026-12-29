@@ -23,7 +23,7 @@ Ticks and quotes, 5-, 20- and 200-level market depth, tick-by-tick (TBT) order d
 | --- | --- |
 | `ingest/` | Feed clients and pollers: broker WebSockets, NSE/BSE endpoints and RSS, the archive downloader |
 | `replay/` | Recorder and replayer for recorded trading days |
-| `jobs/` | Flink jobs (Java, Maven) |
+| `jobs/` | Flink jobs (Java, Gradle) |
 | `sql/` | Flink SQL scripts |
 | `sqlite/schema.sql` | The `market.db` schema |
 | `testdata/` | Recorded trading days |

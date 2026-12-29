@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which subtask owns this symbol? · problem statement</title>
+<style>:root{--board:#0D2629;--card:#F5F0E3;--card-2:#EAE3D1;--ink:#0F1E1F;--ink-2:#45504F;--ink-3:#5F6A69;--gold:#E6B53C;--rule:#D6CDB8;
+  --disp:"Bahnschrift","DIN Alternate","D-DIN","Barlow","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html{background:var(--board);color:var(--ink);font:400 16px/1.6 var(--body);-webkit-text-size-adjust:100%}
+body{margin:0;padding:0 16px 48px}
+header{max-width:820px;margin:0 auto;padding:16px 0}
+.back{color:#F5F0E3;font:600 15px/1 var(--disp);text-decoration:none;display:inline-block;padding:8px 0}
+.back:hover{color:var(--gold)}
+main{max-width:820px;margin:0 auto;background:var(--card);border-radius:16px;border-top:6px solid var(--accent);padding:28px 36px 40px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;font:600 13px/1.4 var(--disp)}
+.crumbs a{color:var(--accent-ink)}
+h1{margin:12px 0 18px;font:700 clamp(28px,5vw,40px)/1.1 var(--disp)}
+h2{margin:34px 0 10px;font:700 23px/1.2 var(--disp)}
+h3{margin:28px 0 8px;font:700 18px/1.3 var(--disp);color:var(--accent-ink)}
+h4{margin:20px 0 6px;font:700 16px/1.3 var(--disp)}
+p,ul,ol{margin:0 0 14px}
+.lead{font-size:18px;color:var(--ink-2)}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+a{color:var(--accent-ink)}
+code{font:500 .88em/1.4 var(--mono);background:var(--card-2);border-radius:4px;padding:.08em .35em;overflow-wrap:anywhere}
+pre{margin:0 0 16px;padding:14px 16px;background:var(--ink);color:#F5F0E3;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:13.5px;line-height:1.55;overflow-wrap:normal}
+blockquote{margin:0 0 16px;padding:10px 16px;background:var(--card-2);border-radius:10px}
+.tw{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule)}
+th{font:700 14px/1.3 var(--disp);color:var(--ink-2)}
+.origin{margin-top:40px;border-top:1px solid var(--rule)}
+.tasks{list-style:none;padding:0}
+.tasks>li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.tasks>li:last-child{border-bottom:0}
+.tasks>li>div{flex:1;min-width:0}
+.tasks p{margin:3px 0 0;color:var(--ink-2);font-size:15px}
+.tasks small{font:600 12px/1 var(--mono);color:var(--ink-3)}
+.ck{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent-ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-width:600px){main{padding:22px 18px 30px}}
+</style>
+</head>
+<body style="--accent:#D9693A;--accent-ink:#9A3F17">
+<header><a class="back" href="../index.html#/t/10">← Back to the roadmap</a></header>
+<main>
+<nav class="crumbs" aria-label="Topics"><a href="../index.html#/t/10">P10 · From program to graphs — Transformations, StreamGraph, JobGraph, ExecutionGraph and chaining</a><a href="../index.html#/t/15">P15 · State backends — keyed state, key groups, heap, RocksDB and ForSt</a></nav>
+<h1>Which subtask owns this symbol?</h1>
+
+<h2>The problem</h2>
+<p>A dashboard shows subtask 3 at 100 %. Which symbols does it hold? Flink's answer is a small calculation, and you can do it yourself.</p>
+<h2>What you build</h2>
+<pre><code>record Placement(String key, int keyGroup, int subtask) {}
+static Placement place(String key, int maxParallelism, int parallelism)</code></pre>
+<p>and a command that prints a table for a file of keys.</p>
+<h2>The calculation</h2>
+<ol><li><code>keyGroup = murmurHash(key.hashCode()) % maxParallelism</code></li><li><code>subtask = keyGroup * parallelism / maxParallelism</code> (integer division)</li></ol>
+<h2>Expected, with max parallelism 128</h2>
+<div class="tw"><table><thead><tr><th>Key</th><th>Key group</th><th>Subtask of 4</th><th>Subtask of 6</th></tr></thead><tbody><tr><td><code>RELIANCE</code></td><td>96</td><td>3</td><td>4</td></tr><tr><td><code>INFY</code></td><td>61</td><td>1</td><td>2</td></tr><tr><td><code>TCS</code></td><td>127</td><td>3</td><td>5</td></tr><tr><td><code>HDFCBANK</code></td><td>92</td><td>2</td><td>4</td></tr><tr><td><code>NIFTY</code></td><td>116</td><td>3</td><td>5</td></tr></tbody></table></div>
+<h2>Stages</h2>
+<ol><li>Call <code>KeyGroupRangeAssignment</code> and match the table.</li><li>Write the calculation yourself, with only <code>MathUtils.murmurHash</code> borrowed, and compare on 100,000 random strings.</li><li>Run a job that logs its subtask for each symbol. It must match.</li><li>Keys that are not strings: do it for <code>underlying + &quot;|&quot; + expiry</code> and for a <code>Tuple2</code>. The hash of the whole key object counts.</li><li>For all keys of a recorded day at parallelism 6, print the number of keys <b>and the number of ticks</b> per subtask.</li></ol>
+<h2>Done when</h2>
+<ul><li>The table and the job's log agree.</li><li>You can name the hottest subtask of the option chain job before looking at the web UI.</li></ul>
+<h2>Think about</h2>
+<ul><li>Parallelism 3 with max parallelism 128 gives 43, 43 and 42 key groups. Which max parallelism would be fair for 2, 3, 4 and 6?</li></ul>
+<section class="origin"><h2>Tick it off on the roadmap</h2><p>These roadmap tasks are covered by this problem. A tick here also shows on the roadmap.</p><ul class="tasks"><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:10:27" aria-label="Done"><div><b>Find RELIANCE's subtask</b> <small>P10</small><p>Compute the key group and operator index of three symbols at max parallelism 128 and parallelism 4. Done when your numbers match the subtask that logs those symbols.</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:15:23" aria-label="Done"><div><b>Print the hot key groups</b> <small>P15</small><p>Call <code>KeyGroupRangeAssignment.assignToKeyGroup()</code> for every key in a day with maxParallelism 128 and parallelism 6. Print the subtask for each NIFTY and BANKNIFTY expiry key and count keys per subtask.</p></div></li></ul></section>
+</main>
+<script>
+(() => { // same storage and keys as the roadmap page, so ticks stay in step
+  const K = "flink-atlas:v1", read = () => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch { return {}; } };
+  const boxes = [...document.querySelectorAll('.ck')], paint = () => { const s = read(); boxes.forEach(b => { b.checked = !!s[b.dataset.k]; }); };
+  boxes.forEach(b => b.addEventListener('change', () => { const s = read(); if (b.checked) s[b.dataset.k] = 1; else delete s[b.dataset.k]; try { localStorage.setItem(K, JSON.stringify(s)); } catch {} }));
+  addEventListener('storage', paint); addEventListener('pageshow', paint); paint();
+})();
+</script>
+</body>
+</html>

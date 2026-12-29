@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Top 10 movers, always exactly ten rows · problem statement</title>
+<style>:root{--board:#0D2629;--card:#F5F0E3;--card-2:#EAE3D1;--ink:#0F1E1F;--ink-2:#45504F;--ink-3:#5F6A69;--gold:#E6B53C;--rule:#D6CDB8;
+  --disp:"Bahnschrift","DIN Alternate","D-DIN","Barlow","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html{background:var(--board);color:var(--ink);font:400 16px/1.6 var(--body);-webkit-text-size-adjust:100%}
+body{margin:0;padding:0 16px 48px}
+header{max-width:820px;margin:0 auto;padding:16px 0}
+.back{color:#F5F0E3;font:600 15px/1 var(--disp);text-decoration:none;display:inline-block;padding:8px 0}
+.back:hover{color:var(--gold)}
+main{max-width:820px;margin:0 auto;background:var(--card);border-radius:16px;border-top:6px solid var(--accent);padding:28px 36px 40px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;font:600 13px/1.4 var(--disp)}
+.crumbs a{color:var(--accent-ink)}
+h1{margin:12px 0 18px;font:700 clamp(28px,5vw,40px)/1.1 var(--disp)}
+h2{margin:34px 0 10px;font:700 23px/1.2 var(--disp)}
+h3{margin:28px 0 8px;font:700 18px/1.3 var(--disp);color:var(--accent-ink)}
+h4{margin:20px 0 6px;font:700 16px/1.3 var(--disp)}
+p,ul,ol{margin:0 0 14px}
+.lead{font-size:18px;color:var(--ink-2)}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+a{color:var(--accent-ink)}
+code{font:500 .88em/1.4 var(--mono);background:var(--card-2);border-radius:4px;padding:.08em .35em;overflow-wrap:anywhere}
+pre{margin:0 0 16px;padding:14px 16px;background:var(--ink);color:#F5F0E3;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:13.5px;line-height:1.55;overflow-wrap:normal}
+blockquote{margin:0 0 16px;padding:10px 16px;background:var(--card-2);border-radius:10px}
+.tw{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule)}
+th{font:700 14px/1.3 var(--disp);color:var(--ink-2)}
+.origin{margin-top:40px;border-top:1px solid var(--rule)}
+.tasks{list-style:none;padding:0}
+.tasks>li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.tasks>li:last-child{border-bottom:0}
+.tasks>li>div{flex:1;min-width:0}
+.tasks p{margin:3px 0 0;color:var(--ink-2);font-size:15px}
+.tasks small{font:600 12px/1 var(--mono);color:var(--ink-3)}
+.ck{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent-ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-width:600px){main{padding:22px 18px 30px}}
+</style>
+</head>
+<body style="--accent:#D69A1E;--accent-ink:#8A5F07">
+<header><a class="back" href="../index.html#/t/08">← Back to the roadmap</a></header>
+<main>
+<nav class="crumbs" aria-label="Topics"><a href="../index.html#/t/08">P08 · The SQL planner — parser, Calcite, optimization, code generation</a><a href="../index.html#/t/09">P09 · Streaming SQL runtime — changelogs, joins, aggregations, CEP and MATCH_RECOGNIZE</a><a href="../index.html#/t/27">M27 · SQLite as the serving store for Flink results</a></nav>
+<h1>Top 10 movers, always exactly ten rows</h1>
+
+<h2>The problem</h2>
+<p>Show the ten stocks with the largest gain since yesterday's close. Each tick can change the order, so rows enter, leave and swap places all day. The table in SQLite must still show ten correct rows at every moment.</p>
+<h2>What you build</h2>
+<p><code>change = (ltp - prev_close) / prev_close * 100</code>, ranked with <code>ROW_NUMBER()</code>, written to a table <code>gainers</code>.</p>
+<pre><code>SELECT * FROM (
+  SELECT symbol, pct, ROW_NUMBER() OVER (ORDER BY pct DESC) AS rn
+  FROM latest_change
+) WHERE rn &lt;= 10</code></pre>
+<h2>Example, with a top 2</h2>
+<div class="tw"><table><thead><tr><th>Update</th><th>Table afterwards</th></tr></thead><tbody><tr><td>A +5, B +3</td><td>A 1, B 2</td></tr><tr><td>C +4</td><td>A 1, C 2, and B is gone</td></tr><tr><td>A falls to +1</td><td>C 1, B 2</td></tr></tbody></table></div>
+<p>In the last step B comes back. So the operator must remember B even while it is not shown.</p>
+<h2>Stages</h2>
+<ol><li><code>latest_change</code>: the newest price per symbol joined with the previous close. Ticks that are not the newest must not count.</li><li>The ranking. Read <code>EXPLAIN</code> and name the rank strategy.</li><li><b>Which key for the sink?</b> With <code>rn</code> as the key, each row is a place that is overwritten. With <code>symbol</code> as the key, rows must be deleted. Try both, and count the writes.</li><li>A break-even rule for equal <code>pct</code>, so that a replay gives the same order.</li><li>Compare the final table with a batch query over the whole day.</li></ol>
+<h2>Done when</h2>
+<ul><li><code>SELECT COUNT(*)</code> during a replay never shows 11, and after the first ten symbols never 9. If it does, say which key and which moment cause it.</li><li>The final table equals the batch result.</li></ul>
+<section class="origin"><h2>Tick it off on the roadmap</h2><p>These roadmap tasks are covered by this problem. A tick here also shows on the roadmap.</p><ul class="tasks"><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:08:25" aria-label="Done"><div><b>Top-N movers plan</b> <small>P08</small><p>Write a query ranking symbols by percent change from previous close with <code>ROW_NUMBER() … &lt;= 10</code>. Done when EXPLAIN shows a Rank node and you name its update strategy.</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:09:31" aria-label="Done"><div><b>Top-N gainers into quotes_latest</b> <small>P09</small><p>Rank symbols by percent change and upsert the top 10 into a <code>gainers</code> view of <code>quotes_latest</code>. Done when <code>SELECT COUNT(*)</code> on it is always 10 during a replay, never 11 or 9.</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:27:20" aria-label="Done"><div><b>Retractions from Top-N movers</b> <small>M27</small><p>Sink a regular Top-N movers query into a PK'd table. Replay a day and compare the final table with a batch recomputation; every row must match.</p></div></li></ul></section>
+</main>
+<script>
+(() => { // same storage and keys as the roadmap page, so ticks stay in step
+  const K = "flink-atlas:v1", read = () => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch { return {}; } };
+  const boxes = [...document.querySelectorAll('.ck')], paint = () => { const s = read(); boxes.forEach(b => { b.checked = !!s[b.dataset.k]; }); };
+  boxes.forEach(b => b.addEventListener('change', () => { const s = read(); if (b.checked) s[b.dataset.k] = 1; else delete s[b.dataset.k]; try { localStorage.setItem(K, JSON.stringify(s)); } catch {} }));
+  addEventListener('storage', paint); addEventListener('pageshow', paint); paint();
+})();
+</script>
+</body>
+</html>

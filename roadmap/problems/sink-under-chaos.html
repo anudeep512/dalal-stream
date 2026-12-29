@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The SQLite sink under fire · problem statement</title>
+<style>:root{--board:#0D2629;--card:#F5F0E3;--card-2:#EAE3D1;--ink:#0F1E1F;--ink-2:#45504F;--ink-3:#5F6A69;--gold:#E6B53C;--rule:#D6CDB8;
+  --disp:"Bahnschrift","DIN Alternate","D-DIN","Barlow","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html{background:var(--board);color:var(--ink);font:400 16px/1.6 var(--body);-webkit-text-size-adjust:100%}
+body{margin:0;padding:0 16px 48px}
+header{max-width:820px;margin:0 auto;padding:16px 0}
+.back{color:#F5F0E3;font:600 15px/1 var(--disp);text-decoration:none;display:inline-block;padding:8px 0}
+.back:hover{color:var(--gold)}
+main{max-width:820px;margin:0 auto;background:var(--card);border-radius:16px;border-top:6px solid var(--accent);padding:28px 36px 40px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;font:600 13px/1.4 var(--disp)}
+.crumbs a{color:var(--accent-ink)}
+h1{margin:12px 0 18px;font:700 clamp(28px,5vw,40px)/1.1 var(--disp)}
+h2{margin:34px 0 10px;font:700 23px/1.2 var(--disp)}
+h3{margin:28px 0 8px;font:700 18px/1.3 var(--disp);color:var(--accent-ink)}
+h4{margin:20px 0 6px;font:700 16px/1.3 var(--disp)}
+p,ul,ol{margin:0 0 14px}
+.lead{font-size:18px;color:var(--ink-2)}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+a{color:var(--accent-ink)}
+code{font:500 .88em/1.4 var(--mono);background:var(--card-2);border-radius:4px;padding:.08em .35em;overflow-wrap:anywhere}
+pre{margin:0 0 16px;padding:14px 16px;background:var(--ink);color:#F5F0E3;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:13.5px;line-height:1.55;overflow-wrap:normal}
+blockquote{margin:0 0 16px;padding:10px 16px;background:var(--card-2);border-radius:10px}
+.tw{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule)}
+th{font:700 14px/1.3 var(--disp);color:var(--ink-2)}
+.origin{margin-top:40px;border-top:1px solid var(--rule)}
+.tasks{list-style:none;padding:0}
+.tasks>li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.tasks>li:last-child{border-bottom:0}
+.tasks>li>div{flex:1;min-width:0}
+.tasks p{margin:3px 0 0;color:var(--ink-2);font-size:15px}
+.tasks small{font:600 12px/1 var(--mono);color:var(--ink-3)}
+.ck{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent-ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-width:600px){main{padding:22px 18px 30px}}
+</style>
+</head>
+<body style="--accent:#5679C9;--accent-ink:#2F4F9A">
+<header><a class="back" href="../index.html#/t/31">← Back to the roadmap</a></header>
+<main>
+<nav class="crumbs" aria-label="Topics"><a href="../index.html#/t/31">M31 · Custom market connectors — broker WebSocket source, poller source, SQLite Sink V2</a></nav>
+<h1>The SQLite sink under fire</h1>
+
+<h2>The problem</h2>
+<p>The <a href="sqlite-exactly-once.html">exactly-once sink</a> passes its unit tests. Now let a whole day run through it while TaskManagers die, and compare each table with a separate calculation.</p>
+<h2>What you build</h2>
+<p>One script: replay, random kills, wait for the end, batch calculation, <code>sqldiff</code>.</p>
+<h2>Stages</h2>
+<ol><li>The batch calculation from the recording into <code>expected.db</code>. Use a second way, for example DuckDB or Flink in batch mode.</li><li>A streaming run without kills, and <code>sqldiff expected.db market.db</code>. It must be empty before you go on.</li><li>Kills at random times, 20 or more, from a seed.</li><li>Add a restart from a savepoint in the middle, and a change of the writer's parallelism.</li><li><b>The end</b>: the last checkpoint must be committed before you compare. How do you know it has been?</li></ol>
+<p>Leave out tables that contain wall-clock time, such as <code>sink_commits</code> and <code>job_metrics</code>.</p>
+<h2>Done when</h2>
+<ul><li><code>sqldiff</code> gives no line for the result tables, for five seeds.</li><li>If you switch off the id check, or swap the order of note and rows into two transactions, the script fails.</li></ul>
+<h2>How it differs from the kill harness</h2>
+<p>The <a href="sqlite-kill-harness.html">kill harness</a> compares a run with another run of the same job. A bug in the job is then in both. This one compares with an independent calculation.</p>
+<section class="origin"><h2>Tick it off on the roadmap</h2><p>This roadmap task is covered by this problem. A tick here also shows on the roadmap.</p><ul class="tasks"><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:31:21" aria-label="Done"><div><b>Exactly-once under chaos</b> <small>M31</small><p>Replay a recorded day through the SQLite Sink V2 while killing random TaskManagers. The final <code>market.db</code> must match a batch recomputation with zero rows reported by <code>sqldiff</code>.</p></div></li></ul></section>
+</main>
+<script>
+(() => { // same storage and keys as the roadmap page, so ticks stay in step
+  const K = "flink-atlas:v1", read = () => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch { return {}; } };
+  const boxes = [...document.querySelectorAll('.ck')], paint = () => { const s = read(); boxes.forEach(b => { b.checked = !!s[b.dataset.k]; }); };
+  boxes.forEach(b => b.addEventListener('change', () => { const s = read(); if (b.checked) s[b.dataset.k] = 1; else delete s[b.dataset.k]; try { localStorage.setItem(K, JSON.stringify(s)); } catch {} }));
+  addEventListener('storage', paint); addEventListener('pageshow', paint); paint();
+})();
+</script>
+</body>
+</html>

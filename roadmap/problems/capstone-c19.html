@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkpoints that nobody can change · problem statement</title>
+<style>:root{--board:#0D2629;--card:#F5F0E3;--card-2:#EAE3D1;--ink:#0F1E1F;--ink-2:#45504F;--ink-3:#5F6A69;--gold:#E6B53C;--rule:#D6CDB8;
+  --disp:"Bahnschrift","DIN Alternate","D-DIN","Barlow","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html{background:var(--board);color:var(--ink);font:400 16px/1.6 var(--body);-webkit-text-size-adjust:100%}
+body{margin:0;padding:0 16px 48px}
+header{max-width:820px;margin:0 auto;padding:16px 0}
+.back{color:#F5F0E3;font:600 15px/1 var(--disp);text-decoration:none;display:inline-block;padding:8px 0}
+.back:hover{color:var(--gold)}
+main{max-width:820px;margin:0 auto;background:var(--card);border-radius:16px;border-top:6px solid var(--accent);padding:28px 36px 40px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;font:600 13px/1.4 var(--disp)}
+.crumbs a{color:var(--accent-ink)}
+h1{margin:12px 0 18px;font:700 clamp(28px,5vw,40px)/1.1 var(--disp)}
+h2{margin:34px 0 10px;font:700 23px/1.2 var(--disp)}
+h3{margin:28px 0 8px;font:700 18px/1.3 var(--disp);color:var(--accent-ink)}
+h4{margin:20px 0 6px;font:700 16px/1.3 var(--disp)}
+p,ul,ol{margin:0 0 14px}
+.lead{font-size:18px;color:var(--ink-2)}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+a{color:var(--accent-ink)}
+code{font:500 .88em/1.4 var(--mono);background:var(--card-2);border-radius:4px;padding:.08em .35em;overflow-wrap:anywhere}
+pre{margin:0 0 16px;padding:14px 16px;background:var(--ink);color:#F5F0E3;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:13.5px;line-height:1.55;overflow-wrap:normal}
+blockquote{margin:0 0 16px;padding:10px 16px;background:var(--card-2);border-radius:10px}
+.tw{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule)}
+th{font:700 14px/1.3 var(--disp);color:var(--ink-2)}
+.origin{margin-top:40px;border-top:1px solid var(--rule)}
+.tasks{list-style:none;padding:0}
+.tasks>li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.tasks>li:last-child{border-bottom:0}
+.tasks>li>div{flex:1;min-width:0}
+.tasks p{margin:3px 0 0;color:var(--ink-2);font-size:15px}
+.tasks small{font:600 12px/1 var(--mono);color:var(--ink-3)}
+.ck{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent-ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-width:600px){main{padding:22px 18px 30px}}
+</style>
+</head>
+<body style="--accent:#C2475F;--accent-ink:#8E2338">
+<header><a class="back" href="../index.html#/capstones">← Back to the roadmap</a></header>
+<main>
+<nav class="crumbs" aria-label="Topics"><a href="../index.html#/capstones">Capstones</a><span>C19</span></nav>
+<h1>Checkpoints that nobody can change</h1>
+<p class="lead">A Flink FileSystem plugin that wraps S3 or HDFS to encrypt every checkpoint and savepoint file with per-job keys and append checksums, so tampered or corrupted state is caught before restore.</p>
+<h2>The problem</h2>
+<p>A checkpoint contains customer data and lies in a bucket. Whoever can read the bucket can read the data. And if one byte changes, the job may crash hours later, or silently calculate with it.</p>
+<h2>What you build</h2>
+<p>A Flink file system for its own scheme, <code>sealed://bucket/path</code>, which wraps another one. Flink itself does not notice.</p>
+<h2>File format</h2>
+<div class="tw"><table><thead><tr><th>Part</th><th>Content</th></tr></thead><tbody><tr><td>header</td><td>version, id of the main key, the file's own key in encrypted form</td></tr><tr><td>blocks</td><td>for example 64 KiB each, encrypted, each with its own check value</td></tr><tr><td>end</td><td>number of blocks, so that a file that was cut off is noticed</td></tr></tbody></table></div>
+<p>RocksDB reads from the middle of files. That is why it is blocks, and not one long stream.</p>
+<h2>How to check it</h2>
+<div class="tw"><table><thead><tr><th>Attack</th><th>Expected</th></tr></thead><tbody><tr><td>flip one bit, anywhere</td><td>error with file and block</td></tr><tr><td>cut the file at a block border</td><td>error</td></tr><tr><td>swap two blocks</td><td>error</td></tr><tr><td>exchange two files</td><td>error</td></tr></tbody></table></div>
+<p>Use a known library and a standard mode such as AES-GCM. Do not invent encryption. Then measure checkpoint time with and without it.</p>
+<h2>Milestones</h2><p>Finish them in order. Each one must keep the earlier ones passing.</p><ol class="tasks"><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C19:0" aria-label="Done"><div><p>Pass-through FileSystem plugin registered by scheme and used for checkpoints</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C19:1" aria-label="Done"><div><p>Streaming encryption with envelope keys and per-file checksums, compatible with incremental shared files</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C19:2" aria-label="Done"><div><p>Verification on read with clear errors and fallback to the previous completed checkpoint</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C19:3" aria-label="Done"><div><p>Fault test: flip bytes and truncate files in storage; every corruption is detected, and throughput overhead is measured</p></div></li></ol><h2>What makes it hard</h2><p>You hook <code>FileSystemFactory</code> and <code>PluginFileSystemFactory</code>, handle the recoverable and positioned streams that checkpoint writers and RocksDB downloads use, and make <code>CheckpointCoordinator</code> restore fall back cleanly when <code>Checkpoints</code> metadata or a shared file fails verification.</p><h2>References</h2><ul><li><a href="https://issues.apache.org/jira/browse/FLINK-27333" target="_blank" rel="noopener">FLINK-27333: client-side encryption of state on S3</a></li><li><a href="https://issues.apache.org/jira/browse/FLINK-22502" target="_blank" rel="noopener">FLINK-22502: completed checkpoint store and unrecoverable checkpoints</a></li><li><a href="https://issues.apache.org/jira/browse/FLINK-27681" target="_blank" rel="noopener">FLINK-27681: availability when a RocksDB file is corrupted</a></li><li><a href="https://aws.amazon.com/blogs/big-data/achieve-full-control-over-your-data-encryption-using-customer-managed-keys-in-amazon-managed-service-for-apache-flink" target="_blank" rel="noopener">AWS: customer-managed keys for Managed Service for Apache Flink</a></li></ul>
+</main>
+<script>
+(() => { // same storage and keys as the roadmap page, so ticks stay in step
+  const K = "flink-atlas:v1", read = () => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch { return {}; } };
+  const boxes = [...document.querySelectorAll('.ck')], paint = () => { const s = read(); boxes.forEach(b => { b.checked = !!s[b.dataset.k]; }); };
+  boxes.forEach(b => b.addEventListener('change', () => { const s = read(); if (b.checked) s[b.dataset.k] = 1; else delete s[b.dataset.k]; try { localStorage.setItem(K, JSON.stringify(s)); } catch {} }));
+  addEventListener('storage', paint); addEventListener('pageshow', paint); paint();
+})();
+</script>
+</body>
+</html>

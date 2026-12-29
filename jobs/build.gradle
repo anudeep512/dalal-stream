@@ -1,0 +1,81 @@
+plugins {
+    id 'java'
+    id 'application'
+    id 'com.gradleup.shadow' version '9.6.1'
+}
+
+group = 'com.dalalstream'
+version = '0.1.0-SNAPSHOT'
+
+description = 'Dalal Stream Flink jobs'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+ext {
+    flinkVersion = '2.4.0'
+    log4jVersion = '2.26.1'
+}
+
+repositories {
+    mavenCentral()
+}
+
+application {
+    mainClass = 'com.dalalstream.jobs.SmokeJob'
+    applicationDefaultJvmArgs = ['-Dlog4j.configurationFile=log4j2.properties']
+}
+
+// Dependencies in flinkShadowJar are bundled into the uber JAR:
+// connectors, formats, and third-party libraries your job needs.
+// Flink's own runtime/API modules stay out of the uber JAR because the
+// cluster provides them in its lib/ directory.
+configurations {
+    flinkShadowJar
+    flinkShadowJar.exclude group: 'org.apache.flink', module: 'force-shading'
+    flinkShadowJar.exclude group: 'com.google.code.findbugs', module: 'jsr305'
+    flinkShadowJar.exclude group: 'org.slf4j'
+    flinkShadowJar.exclude group: 'org.apache.logging.log4j'
+}
+
+dependencies {
+    // Compile-time Flink APIs: provided by the Flink installation, not shaded.
+    implementation "org.apache.flink:flink-streaming-java:${flinkVersion}"
+    implementation "org.apache.flink:flink-clients:${flinkVersion}"
+
+    // Bundle connectors/formats here when you add them, e.g.:
+    // flinkShadowJar "org.apache.flink:flink-connector-kafka:5.1.0-2.3"
+
+    runtimeOnly "org.apache.logging.log4j:log4j-slf4j2-impl:${log4jVersion}"
+    runtimeOnly "org.apache.logging.log4j:log4j-api:${log4jVersion}"
+    runtimeOnly "org.apache.logging.log4j:log4j-core:${log4jVersion}"
+}
+
+// Make bundled dependencies visible to compile/run/test and javadoc.
+sourceSets {
+    main {
+        compileClasspath += configurations.flinkShadowJar
+        runtimeClasspath += configurations.flinkShadowJar
+    }
+    test {
+        compileClasspath += configurations.flinkShadowJar
+        runtimeClasspath += configurations.flinkShadowJar
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+
+run {
+    classpath = sourceSets.main.runtimeClasspath
+}
+
+shadowJar {
+    configurations = [project.configurations.flinkShadowJar]
+    archiveClassifier = 'all'
+}

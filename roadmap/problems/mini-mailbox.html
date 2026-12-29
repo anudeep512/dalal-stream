@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rebuild the task mailbox · problem statement</title>
+<style>:root{--board:#0D2629;--card:#F5F0E3;--card-2:#EAE3D1;--ink:#0F1E1F;--ink-2:#45504F;--ink-3:#5F6A69;--gold:#E6B53C;--rule:#D6CDB8;
+  --disp:"Bahnschrift","DIN Alternate","D-DIN","Barlow","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html{background:var(--board);color:var(--ink);font:400 16px/1.6 var(--body);-webkit-text-size-adjust:100%}
+body{margin:0;padding:0 16px 48px}
+header{max-width:820px;margin:0 auto;padding:16px 0}
+.back{color:#F5F0E3;font:600 15px/1 var(--disp);text-decoration:none;display:inline-block;padding:8px 0}
+.back:hover{color:var(--gold)}
+main{max-width:820px;margin:0 auto;background:var(--card);border-radius:16px;border-top:6px solid var(--accent);padding:28px 36px 40px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;font:600 13px/1.4 var(--disp)}
+.crumbs a{color:var(--accent-ink)}
+h1{margin:12px 0 18px;font:700 clamp(28px,5vw,40px)/1.1 var(--disp)}
+h2{margin:34px 0 10px;font:700 23px/1.2 var(--disp)}
+h3{margin:28px 0 8px;font:700 18px/1.3 var(--disp);color:var(--accent-ink)}
+h4{margin:20px 0 6px;font:700 16px/1.3 var(--disp)}
+p,ul,ol{margin:0 0 14px}
+.lead{font-size:18px;color:var(--ink-2)}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+a{color:var(--accent-ink)}
+code{font:500 .88em/1.4 var(--mono);background:var(--card-2);border-radius:4px;padding:.08em .35em;overflow-wrap:anywhere}
+pre{margin:0 0 16px;padding:14px 16px;background:var(--ink);color:#F5F0E3;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:13.5px;line-height:1.55;overflow-wrap:normal}
+blockquote{margin:0 0 16px;padding:10px 16px;background:var(--card-2);border-radius:10px}
+.tw{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule)}
+th{font:700 14px/1.3 var(--disp);color:var(--ink-2)}
+.origin{margin-top:40px;border-top:1px solid var(--rule)}
+.tasks{list-style:none;padding:0}
+.tasks>li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.tasks>li:last-child{border-bottom:0}
+.tasks>li>div{flex:1;min-width:0}
+.tasks p{margin:3px 0 0;color:var(--ink-2);font-size:15px}
+.tasks small{font:600 12px/1 var(--mono);color:var(--ink-3)}
+.ck{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent-ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-width:600px){main{padding:22px 18px 30px}}
+</style>
+</head>
+<body style="--accent:#4F9C8B;--accent-ink:#2B6B5D">
+<header><a class="back" href="../index.html#/t/00">← Back to the roadmap</a></header>
+<main>
+<nav class="crumbs" aria-label="Topics"><a href="../index.html#/t/00">P00 · Java, the JVM and concurrency underneath Flink</a></nav>
+<h1>Rebuild the task mailbox</h1>
+
+<h2>The problem</h2>
+<p>A Flink task runs on one thread. Checkpoints, timers and async results come from other threads, but they must not touch the task's state directly. Instead they post a small piece of work, a <em>mail</em>, and the task thread runs it between records.</p>
+<blockquote>Build the queue between &quot;any thread may post&quot; and &quot;only the owner thread runs&quot;, and make checking for mail almost free, because the task checks it after every record.</blockquote>
+<h2>What you build</h2>
+<pre><code>class MiniMailbox {
+    MiniMailbox(Thread owner)
+    void put(Runnable mail)            // any thread, goes last
+    void putFirst(Runnable mail)       // any thread, urgent
+    Runnable take()                    // owner only, blocks until there is mail
+    Optional&lt;Runnable&gt; tryTake()       // owner only, never blocks
+    boolean createBatch()              // owner only, moves all queued mail to a private batch
+    Optional&lt;Runnable&gt; tryTakeFromBatch()
+    void quiesce()                     // no more put(), but take() still drains
+    List&lt;Runnable&gt; close()             // returns mail that never ran
+}</code></pre>
+<h2>Example</h2>
+<div class="tw"><table><thead><tr><th>Step</th><th>Call</th><th>Result</th></tr></thead><tbody><tr><td>1</td><td><code>put(A)</code>, <code>put(B)</code>, <code>putFirst(U)</code></td><td></td></tr><tr><td>2</td><td><code>tryTake()</code></td><td><code>U</code></td></tr><tr><td>3</td><td><code>createBatch()</code></td><td><code>true</code>; the batch is <code>A, B</code></td></tr><tr><td>4</td><td><code>put(C)</code></td><td></td></tr><tr><td>5</td><td><code>tryTakeFromBatch()</code> three times</td><td><code>A</code>, <code>B</code>, empty</td></tr><tr><td>6</td><td><code>tryTake()</code></td><td><code>C</code></td></tr></tbody></table></div>
+<p>Step 5 matters: <code>C</code> arrived after the batch was made, so it is not in it. That is what stops mail that keeps posting more mail from starving the records.</p>
+<h2>Stages</h2>
+<h3>Stage 1: correct and slow</h3>
+<p>One <code>ReentrantLock</code>, one <code>Condition</code> and one deque. Every method takes the lock. <code>take()</code> waits on the condition in a loop.</p>
+<h3>Stage 2: check the owner</h3>
+<p><code>take</code>, <code>tryTake</code>, <code>createBatch</code> and <code>tryTakeFromBatch</code> throw <code>IllegalStateException</code> on any other thread.</p>
+<h3>Stage 3: the batch</h3>
+<p>Add the private batch. Reading from it needs no lock, because only the owner touches it. <code>take()</code> and <code>tryTake()</code> serve the batch first, so no mail is reordered.</p>
+<h3>Stage 4: the fast check</h3>
+<p>Add a <code>volatile boolean hasNewMail</code>, written under the lock. When it is <code>false</code>, <code>tryTake()</code> returns without locking.</p>
+<h3>Stage 5: shutting down</h3>
+<p>After <code>quiesce()</code>, <code>put</code> throws but queued mail can still be taken. After <code>close()</code>, both throw, and a thread blocked in <code>take()</code> wakes up.</p>
+<h2>Done when</h2>
+<ul><li>The table above is a passing test, and five cases ported from Flink's <code>TaskMailboxImplTest</code> pass.</li><li>Stress test: 8 threads each post 100,000 numbered mails. The owner runs all 800,000, and mails from one thread run in order.</li><li>You can show or explain a failure when <code>volatile</code> is removed, and another when the batch is read off the owner thread.</li></ul>
+<h2>Think about</h2>
+<ul><li><code>hasNewMail</code> can be stale for a moment. Why is that harmless for <code>tryTake()</code> but not for <code>take()</code>?</li></ul>
+<section class="origin"><h2>Tick it off on the roadmap</h2><p>This roadmap task is covered by this problem. A tick here also shows on the roadmap.</p><ul class="tasks"><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:00:2" aria-label="Done"><div><b>Rebuild the task mailbox</b> <small>P00</small><p>Write a 150-line <code>MiniMailbox</code> with a ReentrantLock, a Condition, normal and urgent deques, a private batch and a volatile <code>hasNewMail</code> flag, offering put(), take(), tryTake(), createBatch() and quiesce(). Port five cases from <code>TaskMailboxImplTest</code> to it and make them pass, then write a multi-threaded stress test that shows what breaks when you drop <code>volatile</code> or read the batch outside the owner thread.</p></div></li></ul></section>
+</main>
+<script>
+(() => { // same storage and keys as the roadmap page, so ticks stay in step
+  const K = "flink-atlas:v1", read = () => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch { return {}; } };
+  const boxes = [...document.querySelectorAll('.ck')], paint = () => { const s = read(); boxes.forEach(b => { b.checked = !!s[b.dataset.k]; }); };
+  boxes.forEach(b => b.addEventListener('change', () => { const s = read(); if (b.checked) s[b.dataset.k] = 1; else delete s[b.dataset.k]; try { localStorage.setItem(K, JSON.stringify(s)); } catch {} }));
+  addEventListener('storage', paint); addEventListener('pageshow', paint); paint();
+})();
+</script>
+</body>
+</html>

@@ -1,5 +1,7 @@
 # build output
 target/
+build/
+.gradle/
 *.class
 node_modules/
 

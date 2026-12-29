@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A type factory for your own generic class · problem statement</title>
+<style>:root{--board:#0D2629;--card:#F5F0E3;--card-2:#EAE3D1;--ink:#0F1E1F;--ink-2:#45504F;--ink-3:#5F6A69;--gold:#E6B53C;--rule:#D6CDB8;
+  --disp:"Bahnschrift","DIN Alternate","D-DIN","Barlow","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html{background:var(--board);color:var(--ink);font:400 16px/1.6 var(--body);-webkit-text-size-adjust:100%}
+body{margin:0;padding:0 16px 48px}
+header{max-width:820px;margin:0 auto;padding:16px 0}
+.back{color:#F5F0E3;font:600 15px/1 var(--disp);text-decoration:none;display:inline-block;padding:8px 0}
+.back:hover{color:var(--gold)}
+main{max-width:820px;margin:0 auto;background:var(--card);border-radius:16px;border-top:6px solid var(--accent);padding:28px 36px 40px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;font:600 13px/1.4 var(--disp)}
+.crumbs a{color:var(--accent-ink)}
+h1{margin:12px 0 18px;font:700 clamp(28px,5vw,40px)/1.1 var(--disp)}
+h2{margin:34px 0 10px;font:700 23px/1.2 var(--disp)}
+h3{margin:28px 0 8px;font:700 18px/1.3 var(--disp);color:var(--accent-ink)}
+h4{margin:20px 0 6px;font:700 16px/1.3 var(--disp)}
+p,ul,ol{margin:0 0 14px}
+.lead{font-size:18px;color:var(--ink-2)}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+a{color:var(--accent-ink)}
+code{font:500 .88em/1.4 var(--mono);background:var(--card-2);border-radius:4px;padding:.08em .35em;overflow-wrap:anywhere}
+pre{margin:0 0 16px;padding:14px 16px;background:var(--ink);color:#F5F0E3;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:13.5px;line-height:1.55;overflow-wrap:normal}
+blockquote{margin:0 0 16px;padding:10px 16px;background:var(--card-2);border-radius:10px}
+.tw{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule)}
+th{font:700 14px/1.3 var(--disp);color:var(--ink-2)}
+.origin{margin-top:40px;border-top:1px solid var(--rule)}
+.tasks{list-style:none;padding:0}
+.tasks>li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.tasks>li:last-child{border-bottom:0}
+.tasks>li>div{flex:1;min-width:0}
+.tasks p{margin:3px 0 0;color:var(--ink-2);font-size:15px}
+.tasks small{font:600 12px/1 var(--mono);color:var(--ink-3)}
+.ck{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent-ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-width:600px){main{padding:22px 18px 30px}}
+</style>
+</head>
+<body style="--accent:#4F9C8B;--accent-ink:#2B6B5D">
+<header><a class="back" href="../index.html#/t/00">← Back to the roadmap</a></header>
+<main>
+<nav class="crumbs" aria-label="Topics"><a href="../index.html#/t/00">P00 · Java, the JVM and concurrency underneath Flink</a></nav>
+<h1>A type factory for your own generic class</h1>
+
+<h2>The problem</h2>
+<p>Flink cannot see what is inside your <code>Pair&lt;A, B&gt;</code>, so it may fall back to slow Kryo serialization, and a lambda that returns one fails outright. You can teach Flink the type once, on the class itself, instead of adding <code>.returns(...)</code> to every job.</p>
+<h2>What you build</h2>
+<pre><code>@TypeInfo(PairTypeInfoFactory.class)
+public class Pair&lt;A, B&gt; { public A left; public B right; ... }
+
+public class PairTypeInfoFactory&lt;A, B&gt; extends TypeInfoFactory&lt;Pair&lt;A, B&gt;&gt; {
+    public TypeInformation&lt;Pair&lt;A, B&gt;&gt; createTypeInfo(
+            Type t, Map&lt;String, TypeInformation&lt;?&gt;&gt; genericParameters)
+}</code></pre>
+<p>You also need a <code>PairTypeInfo</code> and a <code>PairSerializer</code> that reuse the type information of <code>A</code> and <code>B</code>.</p>
+<h2>Stages</h2>
+<ol><li><b>See the problem.</b> Remove the annotation and print <code>TypeInformation.of(new TypeHint&lt;Pair&lt;String, Long&gt;&gt;() {})</code>. Keep the output.</li><li><b>The serializer.</b> <code>PairSerializer</code> holds two serializers and delegates. Test a round trip with <code>DataOutputSerializer</code> and <code>DataInputDeserializer</code>.</li><li><b>The type information.</b> Arity 2, with key support only if both sides can be keys.</li><li><b>The factory.</b> <code>genericParameters</code> maps <code>&quot;A&quot;</code> and <code>&quot;B&quot;</code> to their types. Fail with a clear message if one is <code>null</code>.</li><li><b>Use it.</b> Run an anonymous class and a lambda that both return <code>Pair&lt;String, Long&gt;</code>. For each one, record whether Flink found the full type.</li></ol>
+<h2>Expected</h2>
+<div class="tw"><table><thead><tr><th>Type asked for</th><th>Result</th></tr></thead><tbody><tr><td><code>Pair&lt;String, Long&gt;</code></td><td>your <code>PairTypeInfo</code> with <code>String</code> and <code>Long</code> inside</td></tr><tr><td><code>Pair&lt;String, Pair&lt;Long, Long&gt;&gt;</code></td><td>nested <code>PairTypeInfo</code></td></tr><tr><td>raw <code>Pair</code></td><td>an error that names the missing parameter</td></tr></tbody></table></div>
+<h2>Done when</h2>
+<ul><li>The serializer passes Flink's <code>SerializerTestBase</code>.</li><li>A job with <code>pipeline.generic-types: false</code> runs with <code>Pair</code> in it.</li><li>You can say what the factory could and could not do for the lambda, and why.</li></ul>
+<section class="origin"><h2>Tick it off on the roadmap</h2><p>This roadmap task is covered by this problem. A tick here also shows on the roadmap.</p><ul class="tasks"><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:00:18" aria-label="Done"><div><b>Ship a type factory</b> <small>P00</small><p>Annotate a generic class <code>Pair&lt;A,B&gt;</code> with <code>@TypeInfo(PairTypeInfoFactory.class)</code> and implement <code>createTypeInfo()</code>. Prove with a breakpoint in <code>TypeExtractor.createTypeInfoFromFactory()</code> that lambdas returning <code>Pair&lt;String,Long&gt;</code> now resolve without <code>.returns()</code>.</p></div></li></ul></section>
+</main>
+<script>
+(() => { // same storage and keys as the roadmap page, so ticks stay in step
+  const K = "flink-atlas:v1", read = () => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch { return {}; } };
+  const boxes = [...document.querySelectorAll('.ck')], paint = () => { const s = read(); boxes.forEach(b => { b.checked = !!s[b.dataset.k]; }); };
+  boxes.forEach(b => b.addEventListener('change', () => { const s = read(); if (b.checked) s[b.dataset.k] = 1; else delete s[b.dataset.k]; try { localStorage.setItem(K, JSON.stringify(s)); } catch {} }));
+  addEventListener('storage', paint); addEventListener('pageshow', paint); paint();
+})();
+</script>
+</body>
+</html>

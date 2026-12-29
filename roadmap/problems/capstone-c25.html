@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upgrade without a gap · problem statement</title>
+<style>:root{--board:#0D2629;--card:#F5F0E3;--card-2:#EAE3D1;--ink:#0F1E1F;--ink-2:#45504F;--ink-3:#5F6A69;--gold:#E6B53C;--rule:#D6CDB8;
+  --disp:"Bahnschrift","DIN Alternate","D-DIN","Barlow","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html{background:var(--board);color:var(--ink);font:400 16px/1.6 var(--body);-webkit-text-size-adjust:100%}
+body{margin:0;padding:0 16px 48px}
+header{max-width:820px;margin:0 auto;padding:16px 0}
+.back{color:#F5F0E3;font:600 15px/1 var(--disp);text-decoration:none;display:inline-block;padding:8px 0}
+.back:hover{color:var(--gold)}
+main{max-width:820px;margin:0 auto;background:var(--card);border-radius:16px;border-top:6px solid var(--accent);padding:28px 36px 40px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;font:600 13px/1.4 var(--disp)}
+.crumbs a{color:var(--accent-ink)}
+h1{margin:12px 0 18px;font:700 clamp(28px,5vw,40px)/1.1 var(--disp)}
+h2{margin:34px 0 10px;font:700 23px/1.2 var(--disp)}
+h3{margin:28px 0 8px;font:700 18px/1.3 var(--disp);color:var(--accent-ink)}
+h4{margin:20px 0 6px;font:700 16px/1.3 var(--disp)}
+p,ul,ol{margin:0 0 14px}
+.lead{font-size:18px;color:var(--ink-2)}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+a{color:var(--accent-ink)}
+code{font:500 .88em/1.4 var(--mono);background:var(--card-2);border-radius:4px;padding:.08em .35em;overflow-wrap:anywhere}
+pre{margin:0 0 16px;padding:14px 16px;background:var(--ink);color:#F5F0E3;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:13.5px;line-height:1.55;overflow-wrap:normal}
+blockquote{margin:0 0 16px;padding:10px 16px;background:var(--card-2);border-radius:10px}
+.tw{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule)}
+th{font:700 14px/1.3 var(--disp);color:var(--ink-2)}
+.origin{margin-top:40px;border-top:1px solid var(--rule)}
+.tasks{list-style:none;padding:0}
+.tasks>li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.tasks>li:last-child{border-bottom:0}
+.tasks>li>div{flex:1;min-width:0}
+.tasks p{margin:3px 0 0;color:var(--ink-2);font-size:15px}
+.tasks small{font:600 12px/1 var(--mono);color:var(--ink-3)}
+.ck{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent-ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-width:600px){main{padding:22px 18px 30px}}
+</style>
+</head>
+<body style="--accent:#8A63CF;--accent-ink:#5C3A9C">
+<header><a class="back" href="../index.html#/capstones">← Back to the roadmap</a></header>
+<main>
+<nav class="crumbs" aria-label="Topics"><a href="../index.html#/capstones">Capstones</a><span>C25</span></nav>
+<h1>Upgrade without a gap</h1>
+<p class="lead">A controller that upgrades a stateful job blue/green: it validates state compatibility of the new version against a savepoint, runs green alongside blue, checks output parity, then cuts over and drains blue.</p>
+<h2>The problem</h2>
+<p>A normal upgrade stops the job, takes a savepoint and starts the new version. For a minute or more there is no output. If the new version is broken, it takes longer. Start the new one next to the old, compare, then switch.</p>
+<h2>The course of an upgrade</h2>
+<div class="tw"><table><thead><tr><th>Step</th><th>Blue (old)</th><th>Green (new)</th><th>Users read</th></tr></thead><tbody><tr><td>1 check</td><td>runs</td><td>restored in a MiniCluster as a test</td><td>blue</td></tr><tr><td>2 start</td><td>runs, savepoint S</td><td>starts from S</td><td>blue</td></tr><tr><td>3 compare</td><td>writes to <code>out</code></td><td>writes to <code>out.shadow</code></td><td>blue</td></tr><tr><td>4 switch at T</td><td>output up to T</td><td>output from T</td><td>both, joined at T</td></tr><tr><td>5 end</td><td>stops</td><td>runs</td><td>green</td></tr></tbody></table></div>
+<h2>The hard step</h2>
+<p>The switch. If blue stops at T and green begins at T, both must mean the same T: an event time or an offset, never the wall clock. Otherwise records are missing or doubled.</p>
+<h2>How to check it</h2>
+<p>A numbered stream passes through three upgrades: a good one, one with incompatible state, and one that is stopped in step 3. Readers see every number once, and in the last two cases blue goes on as if nothing had happened.</p>
+<h2>Build these first</h2>
+<p><a href="compatibility-matrix.html">Compatibility matrix</a>, <a href="golden-market-db.html">golden database</a>.</p>
+<h2>Milestones</h2><p>Finish them in order. Each one must keep the earlier ones passing.</p><ol class="tasks"><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C25:0" aria-label="Done"><div><p>Pre-flight check: restore the new jar against the latest savepoint in a MiniCluster and report incompatible state</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C25:1" aria-label="Done"><div><p>Blue/green rollout on Kubernetes using the operator's blue/green resource or a custom one</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C25:2" aria-label="Done"><div><p>Parity check: compare blue and green outputs on a shadow topic before cut-over</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C25:3" aria-label="Done"><div><p>Fault test: abort mid-transition and inject incompatible changes; no data loss, no double writes, measured cut-over time</p></div></li></ol><h2>What makes it hard</h2><p>You combine <code>FlinkBlueGreenDeploymentController</code> and <code>FlinkBlueGreenDeployment</code> behavior with serializer compatibility checks (<code>TypeSerializerSnapshot</code>), UID stability, Kafka consumer offsets and sink idempotence during the overlap window.</p><h2>References</h2><ul><li><a href="https://cwiki.apache.org/confluence/spaces/FLINK/pages/337677648/FLIP-503+Blue+Green+Deployments+for+Flink+on+Kubernetes+Phase+1+basic" target="_blank" rel="noopener">FLIP-503: blue/green deployments, phase 1</a></li><li><a href="https://cwiki.apache.org/confluence/spaces/FLINK/pages/337677650/FLIP-504+Blue+Green+Deployments+for+Flink+on+Kubernetes+Phase+2+coordination" target="_blank" rel="noopener">FLIP-504: blue/green deployments, phase 2 coordination</a></li><li><a href="https://flink.apache.org/2026/02/15/apache-flink-kubernetes-operator-1.14.0-release-announcement/" target="_blank" rel="noopener">Flink Kubernetes Operator 1.14.0 release announcement</a></li><li><a href="https://vmblog.com/bylines/so-you-put-flink-on-kubernetes-now-what/" target="_blank" rel="noopener">So you put Flink on Kubernetes, now what? (a controller above the operator)</a></li></ul>
+</main>
+<script>
+(() => { // same storage and keys as the roadmap page, so ticks stay in step
+  const K = "flink-atlas:v1", read = () => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch { return {}; } };
+  const boxes = [...document.querySelectorAll('.ck')], paint = () => { const s = read(); boxes.forEach(b => { b.checked = !!s[b.dataset.k]; }); };
+  boxes.forEach(b => b.addEventListener('change', () => { const s = read(); if (b.checked) s[b.dataset.k] = 1; else delete s[b.dataset.k]; try { localStorage.setItem(K, JSON.stringify(s)); } catch {} }));
+  addEventListener('storage', paint); addEventListener('pageshow', paint); paint();
+})();
+</script>
+</body>
+</html>

@@ -3,6 +3,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
+import { loadProblems, writeProblems } from './problems.mjs';
 
 const SRC = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(SRC, '..');
@@ -39,11 +40,13 @@ if (finance.groups.length) {
   for (const [k, list] of Object.entries(stages)) { subAt(k).stages = list; list.forEach(i => seen.add(i)); }
   finance.path.forEach((_, i) => { if (!seen.has(i)) errs.push(`finance reading stage ${i} is not placed`); });
 }
+const problems = await loadProblems(join(SRC, 'data', 'problems'), { phases, projects });
+errs.push(...problems.errs);
 if (errs.length) { errs.forEach(e => console.error('error:', e)); process.exit(1); }
 
 const css = (await readFile(join(SRC, 'tree.css'), 'utf8'));
 const js = await readFile(join(SRC, 'tree.js'), 'utf8');
-const data = { meta: { ...meta, storageKey: meta.storageKey || `${meta.slug}:v1` }, sectors, phases, docs, projects, tiers, prereqs, finance };
+const data = { meta: { ...meta, storageKey: meta.storageKey || `${meta.slug}:v1` }, sectors, phases, docs, projects, tiers, prereqs, finance, problems: problems.byKey };
 const json = JSON.stringify(data).replace(/</g, '\\u003c');
 const html = `<!doctype html>
 <html lang="en">
@@ -63,5 +66,6 @@ const html = `<!doctype html>
 </html>
 `;
 await writeFile(join(ROOT, 'index.html'), html);
+await writeProblems(join(ROOT, 'problems'), problems.list, { phases, projects, tiers, storageKey: data.meta.storageKey, css: await readFile(join(SRC, 'problem.css'), 'utf8') });
 const count = f => phases.reduce((n, p) => n + p[f].length, 0);
-console.log(`index.html written (tech tree): ${Math.round(html.length / 1024)} KB · topics ${phases.length} · tiers ${tiers.length} · links ${Object.values(prereqs).flat().length} · docs ${docs.length} · exercises ${count('ex')} · further reading ${count('further')} · capstones ${projects.length} · finance terms ${finance.groups.reduce((n, g) => n + g.terms.length, 0)} in ${finance.groups.length} groups`);
+console.log(`index.html written (tech tree): ${Math.round(html.length / 1024)} KB · topics ${phases.length} · tiers ${tiers.length} · links ${Object.values(prereqs).flat().length} · docs ${docs.length} · exercises ${count('ex')} · further reading ${count('further')} · capstones ${projects.length} · finance terms ${finance.groups.reduce((n, g) => n + g.terms.length, 0)} in ${finance.groups.length} groups · problem statements ${problems.list.length} (${Object.keys(problems.byKey).length} links)`);

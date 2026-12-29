@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exactly-once into ClickHouse · problem statement</title>
+<style>:root{--board:#0D2629;--card:#F5F0E3;--card-2:#EAE3D1;--ink:#0F1E1F;--ink-2:#45504F;--ink-3:#5F6A69;--gold:#E6B53C;--rule:#D6CDB8;
+  --disp:"Bahnschrift","DIN Alternate","D-DIN","Barlow","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html{background:var(--board);color:var(--ink);font:400 16px/1.6 var(--body);-webkit-text-size-adjust:100%}
+body{margin:0;padding:0 16px 48px}
+header{max-width:820px;margin:0 auto;padding:16px 0}
+.back{color:#F5F0E3;font:600 15px/1 var(--disp);text-decoration:none;display:inline-block;padding:8px 0}
+.back:hover{color:var(--gold)}
+main{max-width:820px;margin:0 auto;background:var(--card);border-radius:16px;border-top:6px solid var(--accent);padding:28px 36px 40px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;font:600 13px/1.4 var(--disp)}
+.crumbs a{color:var(--accent-ink)}
+h1{margin:12px 0 18px;font:700 clamp(28px,5vw,40px)/1.1 var(--disp)}
+h2{margin:34px 0 10px;font:700 23px/1.2 var(--disp)}
+h3{margin:28px 0 8px;font:700 18px/1.3 var(--disp);color:var(--accent-ink)}
+h4{margin:20px 0 6px;font:700 16px/1.3 var(--disp)}
+p,ul,ol{margin:0 0 14px}
+.lead{font-size:18px;color:var(--ink-2)}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+a{color:var(--accent-ink)}
+code{font:500 .88em/1.4 var(--mono);background:var(--card-2);border-radius:4px;padding:.08em .35em;overflow-wrap:anywhere}
+pre{margin:0 0 16px;padding:14px 16px;background:var(--ink);color:#F5F0E3;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:13.5px;line-height:1.55;overflow-wrap:normal}
+blockquote{margin:0 0 16px;padding:10px 16px;background:var(--card-2);border-radius:10px}
+.tw{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule)}
+th{font:700 14px/1.3 var(--disp);color:var(--ink-2)}
+.origin{margin-top:40px;border-top:1px solid var(--rule)}
+.tasks{list-style:none;padding:0}
+.tasks>li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.tasks>li:last-child{border-bottom:0}
+.tasks>li>div{flex:1;min-width:0}
+.tasks p{margin:3px 0 0;color:var(--ink-2);font-size:15px}
+.tasks small{font:600 12px/1 var(--mono);color:var(--ink-3)}
+.ck{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent-ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-width:600px){main{padding:22px 18px 30px}}
+</style>
+</head>
+<body style="--accent:#5679C9;--accent-ink:#2F4F9A">
+<header><a class="back" href="../index.html#/capstones">← Back to the roadmap</a></header>
+<main>
+<nav class="crumbs" aria-label="Topics"><a href="../index.html#/capstones">Capstones</a><span>C22</span></nav>
+<h1>Exactly-once into ClickHouse</h1>
+<p class="lead">A Sink V2 connector that writes exactly once into ClickHouse (or Milvus) by combining checkpoint-scoped batches, deterministic insert tokens and a committer that survives retries.</p>
+<h2>The problem</h2>
+<p>ClickHouse is fast with large batches and has no transactions across several inserts. But it can recognise a batch that it has already seen, if the batch is exactly the same. Use this.</p>
+<h2>The idea</h2>
+<div class="tw"><table><thead><tr><th>Step</th><th></th></tr></thead><tbody><tr><td>the writer</td><td>collects a batch for a checkpoint</td></tr><tr><td>its name</td><td><code>job-subtask-checkpoint-number</code></td></tr><tr><td>commit</td><td>insert the batch with this name as its token</td></tr><tr><td>commit again</td><td>the same token, so nothing is added</td></tr></tbody></table></div>
+<h2>Traps</h2>
+<ul><li>The repeated batch must hold the same rows in the same order.</li><li>ClickHouse remembers only a limited number of tokens, for a limited time. How long can your job be down before a repeat is no longer recognised?</li><li>Small batches cause many parts, and then errors. How many rows per insert do you need?</li></ul>
+<h2>How to check it</h2>
+<p>Kill the job between write and commit, and between commit and confirmation. <code>count()</code> and <code>uniqExact(id)</code> must both equal the number sent. Then stay down for longer than the memory for tokens lasts, and see what happens.</p>
+<h2>Build these first</h2>
+<p><a href="idempotent-committer.html">Why a committer must be idempotent</a>, <a href="two-phase-sink.html">two-phase commit with crashes</a>.</p>
+<h2>Milestones</h2><p>Finish them in order. Each one must keep the earlier ones passing.</p><ol class="tasks"><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C22:0" aria-label="Done"><div><p>At-least-once batching writer with backpressure-aware flushing</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C22:1" aria-label="Done"><div><p>Committables carrying deterministic batch ids per checkpoint and subtask; idempotent commit</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C22:2" aria-label="Done"><div><p>Recovery path: re-commit pending committables after restore and clean abandoned staged data</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C22:3" aria-label="Done"><div><p>Fault test with kills between write and commit; row counts match the source exactly and throughput is measured</p></div></li></ol><h2>What makes it hard</h2><p>Neither system has Kafka-style transactions, so you map Flink's two-phase commit (<code>SupportsCommitter</code>, <code>CommittingSinkWriter</code>, committable serializers) onto insert deduplication tokens or staged parts, and reason about what happens when commit retries after a restore.</p><h2>References</h2><ul><li><a href="https://github.com/ClickHouse/flink-connector-clickhouse" target="_blank" rel="noopener">ClickHouse/flink-connector-clickhouse: official connector (at-least-once)</a></li><li><a href="https://clickhouse.com/blog/kafka-connect-connector-clickhouse-with-exactly-once" target="_blank" rel="noopener">ClickHouse: Kafka Connect sink with exactly-once delivery</a></li><li><a href="https://www.alibabacloud.com/developer/a/e-mapreduce/clickhouse-transaction-emr-olap" target="_blank" rel="noopener">Alibaba Cloud: ClickHouse transactions for two-phase commit in EMR</a></li><li><a href="https://cwiki.apache.org/confluence/display/FLINK/FLIP-94:+Rework+2-phase+commit+abstractions" target="_blank" rel="noopener">FLIP-94: rework two-phase commit abstractions</a></li></ul>
+</main>
+<script>
+(() => { // same storage and keys as the roadmap page, so ticks stay in step
+  const K = "flink-atlas:v1", read = () => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch { return {}; } };
+  const boxes = [...document.querySelectorAll('.ck')], paint = () => { const s = read(); boxes.forEach(b => { b.checked = !!s[b.dataset.k]; }); };
+  boxes.forEach(b => b.addEventListener('change', () => { const s = read(); if (b.checked) s[b.dataset.k] = 1; else delete s[b.dataset.k]; try { localStorage.setItem(K, JSON.stringify(s)); } catch {} }));
+  addEventListener('storage', paint); addEventListener('pageshow', paint); paint();
+})();
+</script>
+</body>
+</html>

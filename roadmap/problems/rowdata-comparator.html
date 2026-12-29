@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compare rows without creating objects · problem statement</title>
+<style>:root{--board:#0D2629;--card:#F5F0E3;--card-2:#EAE3D1;--ink:#0F1E1F;--ink-2:#45504F;--ink-3:#5F6A69;--gold:#E6B53C;--rule:#D6CDB8;
+  --disp:"Bahnschrift","DIN Alternate","D-DIN","Barlow","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html{background:var(--board);color:var(--ink);font:400 16px/1.6 var(--body);-webkit-text-size-adjust:100%}
+body{margin:0;padding:0 16px 48px}
+header{max-width:820px;margin:0 auto;padding:16px 0}
+.back{color:#F5F0E3;font:600 15px/1 var(--disp);text-decoration:none;display:inline-block;padding:8px 0}
+.back:hover{color:var(--gold)}
+main{max-width:820px;margin:0 auto;background:var(--card);border-radius:16px;border-top:6px solid var(--accent);padding:28px 36px 40px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;font:600 13px/1.4 var(--disp)}
+.crumbs a{color:var(--accent-ink)}
+h1{margin:12px 0 18px;font:700 clamp(28px,5vw,40px)/1.1 var(--disp)}
+h2{margin:34px 0 10px;font:700 23px/1.2 var(--disp)}
+h3{margin:28px 0 8px;font:700 18px/1.3 var(--disp);color:var(--accent-ink)}
+h4{margin:20px 0 6px;font:700 16px/1.3 var(--disp)}
+p,ul,ol{margin:0 0 14px}
+.lead{font-size:18px;color:var(--ink-2)}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+a{color:var(--accent-ink)}
+code{font:500 .88em/1.4 var(--mono);background:var(--card-2);border-radius:4px;padding:.08em .35em;overflow-wrap:anywhere}
+pre{margin:0 0 16px;padding:14px 16px;background:var(--ink);color:#F5F0E3;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:13.5px;line-height:1.55;overflow-wrap:normal}
+blockquote{margin:0 0 16px;padding:10px 16px;background:var(--card-2);border-radius:10px}
+.tw{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule)}
+th{font:700 14px/1.3 var(--disp);color:var(--ink-2)}
+.origin{margin-top:40px;border-top:1px solid var(--rule)}
+.tasks{list-style:none;padding:0}
+.tasks>li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.tasks>li:last-child{border-bottom:0}
+.tasks>li>div{flex:1;min-width:0}
+.tasks p{margin:3px 0 0;color:var(--ink-2);font-size:15px}
+.tasks small{font:600 12px/1 var(--mono);color:var(--ink-3)}
+.ck{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent-ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-width:600px){main{padding:22px 18px 30px}}
+</style>
+</head>
+<body style="--accent:#D69A1E;--accent-ink:#8A5F07">
+<header><a class="back" href="../index.html#/t/07">← Back to the roadmap</a></header>
+<main>
+<nav class="crumbs" aria-label="Topics"><a href="../index.html#/t/07">P07 · Types, serialization and the API layer</a></nav>
+<h1>Compare rows without creating objects</h1>
+
+<h2>The problem</h2>
+<p>Sorting a million rows calls the comparator about 20 million times. If each call builds two <code>String</code> objects, the garbage collector does most of the work. Flink's SQL engine compares the raw bytes instead.</p>
+<h2>What you build</h2>
+<pre><code>final class RowComparator implements Comparator&lt;BinaryRowData&gt; {
+    // order by field 0 (INT) ascending, then field 1 (STRING) ascending
+}</code></pre>
+<p>Working on the memory segments directly. No <code>getString().toString()</code>.</p>
+<h2>Examples</h2>
+<div class="tw"><table><thead><tr><th>Left</th><th>Right</th><th>Result</th></tr></thead><tbody><tr><td>(1, &quot;b&quot;)</td><td>(2, &quot;a&quot;)</td><td>negative</td></tr><tr><td>(5, &quot;abc&quot;)</td><td>(5, &quot;abd&quot;)</td><td>negative</td></tr><tr><td>(5, &quot;ab&quot;)</td><td>(5, &quot;abc&quot;)</td><td>negative, the shorter one first</td></tr><tr><td>(-1, &quot;a&quot;)</td><td>(1, &quot;a&quot;)</td><td>negative</td></tr><tr><td>(5, &quot;z&quot;)</td><td>(5, &quot;é&quot;)</td><td>negative, because bytes are compared as unsigned</td></tr><tr><td>(NULL, &quot;a&quot;)</td><td>(1, &quot;a&quot;)</td><td>negative, nulls first</td></tr></tbody></table></div>
+<h2>Stages</h2>
+<ol><li>Build rows with <code>BinaryRowWriter</code>, and write the slow comparator for reference.</li><li>The INT field. Mind negative numbers.</li><li>The STRING field. Up to 7 bytes are stored inside the fixed part, and longer strings are stored behind it. Handle all combinations.</li><li>Null bits.</li><li>A JMH benchmark against the slow one, including allocation (<code>-prof gc</code>).</li></ol>
+<h2>Done when</h2>
+<ul><li>For 1 million random pairs, the sign equals that of the reference. The reference compares UTF-8 bytes, not <code>String.compareTo</code>. Find two strings for which those differ.</li><li>Allocation is 0 bytes per call.</li></ul>
+<section class="origin"><h2>Tick it off on the roadmap</h2><p>This roadmap task is covered by this problem. A tick here also shows on the roadmap.</p><ul class="tasks"><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:07:26" aria-label="Done"><div><b>A hand-written RowData comparator</b> <small>P07</small><p>Write a comparator over two <code>BinaryRowData</code> instances that compares an INT and a STRING field directly on the memory segments, without converting to Java objects. Benchmark it with JMH against a comparator that calls <code>getString().toString()</code>.</p></div></li></ul></section>
+</main>
+<script>
+(() => { // same storage and keys as the roadmap page, so ticks stay in step
+  const K = "flink-atlas:v1", read = () => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch { return {}; } };
+  const boxes = [...document.querySelectorAll('.ck')], paint = () => { const s = read(); boxes.forEach(b => { b.checked = !!s[b.dataset.k]; }); };
+  boxes.forEach(b => b.addEventListener('change', () => { const s = read(); if (b.checked) s[b.dataset.k] = 1; else delete s[b.dataset.k]; try { localStorage.setItem(K, JSON.stringify(s)); } catch {} }));
+  addEventListener('storage', paint); addEventListener('pageshow', paint); paint();
+})();
+</script>
+</body>
+</html>

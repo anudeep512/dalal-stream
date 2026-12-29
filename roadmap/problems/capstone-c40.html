@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unusual trading before the news · problem statement</title>
+<style>:root{--board:#0D2629;--card:#F5F0E3;--card-2:#EAE3D1;--ink:#0F1E1F;--ink-2:#45504F;--ink-3:#5F6A69;--gold:#E6B53C;--rule:#D6CDB8;
+  --disp:"Bahnschrift","DIN Alternate","D-DIN","Barlow","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html{background:var(--board);color:var(--ink);font:400 16px/1.6 var(--body);-webkit-text-size-adjust:100%}
+body{margin:0;padding:0 16px 48px}
+header{max-width:820px;margin:0 auto;padding:16px 0}
+.back{color:#F5F0E3;font:600 15px/1 var(--disp);text-decoration:none;display:inline-block;padding:8px 0}
+.back:hover{color:var(--gold)}
+main{max-width:820px;margin:0 auto;background:var(--card);border-radius:16px;border-top:6px solid var(--accent);padding:28px 36px 40px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;font:600 13px/1.4 var(--disp)}
+.crumbs a{color:var(--accent-ink)}
+h1{margin:12px 0 18px;font:700 clamp(28px,5vw,40px)/1.1 var(--disp)}
+h2{margin:34px 0 10px;font:700 23px/1.2 var(--disp)}
+h3{margin:28px 0 8px;font:700 18px/1.3 var(--disp);color:var(--accent-ink)}
+h4{margin:20px 0 6px;font:700 16px/1.3 var(--disp)}
+p,ul,ol{margin:0 0 14px}
+.lead{font-size:18px;color:var(--ink-2)}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+a{color:var(--accent-ink)}
+code{font:500 .88em/1.4 var(--mono);background:var(--card-2);border-radius:4px;padding:.08em .35em;overflow-wrap:anywhere}
+pre{margin:0 0 16px;padding:14px 16px;background:var(--ink);color:#F5F0E3;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:13.5px;line-height:1.55;overflow-wrap:normal}
+blockquote{margin:0 0 16px;padding:10px 16px;background:var(--card-2);border-radius:10px}
+.tw{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule)}
+th{font:700 14px/1.3 var(--disp);color:var(--ink-2)}
+.origin{margin-top:40px;border-top:1px solid var(--rule)}
+.tasks{list-style:none;padding:0}
+.tasks>li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.tasks>li:last-child{border-bottom:0}
+.tasks>li>div{flex:1;min-width:0}
+.tasks p{margin:3px 0 0;color:var(--ink-2);font-size:15px}
+.tasks small{font:600 12px/1 var(--mono);color:var(--ink-3)}
+.ck{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent-ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-width:600px){main{padding:22px 18px 30px}}
+</style>
+</head>
+<body style="--accent:#2E8FB0;--accent-ink:#16627D">
+<header><a class="back" href="../index.html#/capstones">← Back to the roadmap</a></header>
+<main>
+<nav class="crumbs" aria-label="Topics"><a href="../index.html#/capstones">Capstones</a><span>C40</span></nav>
+<h1>Unusual trading before the news</h1>
+<p class="lead">Join ticks, depth, corporate announcements, insider disclosures and the ASM/GSM lists to flag unusual volume, price moves and book imbalance in the window before a price-sensitive filing reaches the exchange.</p>
+<h2>The problem</h2>
+<p>If a stock trades at ten times its normal volume in the hour before good results are published, one may ask why. Find such cases as soon as the announcement arrives.</p>
+<h2>Example</h2>
+<div class="tw"><table><thead><tr><th></th><th>Volume 10:00 to 11:00</th></tr></thead><tbody><tr><td>the last 20 days in the same hour, average</td><td>40,000</td></tr><tr><td>standard deviation</td><td>10,000</td></tr><tr><td>today</td><td>90,000</td></tr></tbody></table></div>
+<p>Score = (90,000 - 40,000) / 10,000 = 5. The announcement comes at 11:00, and the alert at 11:00 plus a few seconds.</p>
+<p>Compare with the <em>same hour</em>, because the first and last hours are always busier.</p>
+<h2>What you build</h2>
+<p>A job that keeps the last 60 minutes per symbol, and on an announcement looks <b>back</b>. The alert also carries the surveillance stage and insider trades of the last 30 days.</p>
+<h2>How to check it</h2>
+<ul><li>Put a made-up case into a replay. It must be found.</li><li>Count alerts per day. With thousands of symbols, some have a score of 5 by chance alone.</li><li>Compare the ranking over a month with a published study.</li></ul>
+<p>An alert shows unusual volume, not wrongdoing. News may have been known already, or the whole sector moved. Word it that way.</p>
+<h2>Build these first</h2>
+<p><a href="merge-filings.html">Merge filings</a>, <a href="reaction-window.html">reaction window</a>.</p>
+<h2>Milestones</h2><p>Finish them in order. Each one must keep the earlier ones passing.</p><ol class="tasks"><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C40:0" aria-label="Done"><div><p>Pre-event baseline: per-symbol 20-day volume and return baselines in SQLite, refreshed from bhavcopy each evening</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C40:1" aria-label="Done"><div><p>Look-back join: when an announcement arrives, the job scores the previous 60 minutes of trading for that symbol and writes the score to <code>alerts</code></p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C40:2" aria-label="Done"><div><p>Context: the alert carries the symbol's ASM/GSM stage and any insider trade in the prior 30 days, joined from <code>surveillance</code> and <code>insider_trades</code></p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C40:3" aria-label="Done"><div><p>Measured: over a month of recorded filings, rank results/M&amp;A filings by pre-event abnormal volume and compare with a published Indian study's findings</p></div></li></ol><h2>What makes it hard</h2><p>The signal is in the past: the announcement arrives after the trades, so the job must hold a rolling per-symbol history in <code>ListState</code> with TTL and look back when the filing lands, or run a temporal join over a versioned table. Late filings, watermark skew between <code>md.ticks</code> and <code>corp.announcements</code>, and broadcast surveillance lists through <code>BroadcastProcessFunction</code> all have to agree.</p><h2>References</h2><ul><li><a href="https://nsearchives.nseindia.com/research/content/NSE-IGIDR-WP4-14-15.pdf" target="_blank" rel="noopener">NSE-IGIDR working paper: corporate insider trading and earnings announcements in India</a></li><li><a href="https://papers.ssrn.com/sol3/Delivery.cfm?abstractid=3937240&amp;mirid=1" target="_blank" rel="noopener">Who trades and who provides liquidity around unscheduled corporate announcements</a></li><li><a href="https://nsearchives.nseindia.com/web/sites/default/files/inline-files/FAQs%20-%20Graded%20Surveillance%20Measure%20(GSM)_15.4.25_NEWTEMP.pdf" target="_blank" rel="noopener">NSE FAQs: Graded Surveillance Measure (GSM)</a></li><li><a href="https://www.ververica.com/blog/real-time-fraud-detection-using-complex-event-processing" target="_blank" rel="noopener">Ververica: real-time fraud detection using complex event processing</a></li></ul>
+</main>
+<script>
+(() => { // same storage and keys as the roadmap page, so ticks stay in step
+  const K = "flink-atlas:v1", read = () => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch { return {}; } };
+  const boxes = [...document.querySelectorAll('.ck')], paint = () => { const s = read(); boxes.forEach(b => { b.checked = !!s[b.dataset.k]; }); };
+  boxes.forEach(b => b.addEventListener('change', () => { const s = read(); if (b.checked) s[b.dataset.k] = 1; else delete s[b.dataset.k]; try { localStorage.setItem(K, JSON.stringify(s)); } catch {} }));
+  addEventListener('storage', paint); addEventListener('pageshow', paint); paint();
+})();
+</script>
+</body>
+</html>

@@ -277,3 +277,8 @@ details>.body{padding:0 16px 14px}
 .finjump button{border:1px solid var(--gold);background:var(--gold-2);color:var(--ink);border-radius:999px;padding:6px 11px;font:600 12.5px/1.2 var(--disp);text-align:left}
 .finjump button b{margin-left:4px}
 .subt .fin{border-left:4px solid var(--gold);padding-left:12px;margin:10px 0 14px;scroll-margin-top:60px}
+
+/* ---------- link to a problem statement page */
+.plink{display:inline-block;margin-top:6px;font:700 13.5px/1.3 var(--disp);color:var(--accent-ink,#8A5F07);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.plink::after{content:" →"}
+.plink:hover{color:var(--ink)}

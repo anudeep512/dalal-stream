@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Migrate a savepoint from a recipe · problem statement</title>
+<style>:root{--board:#0D2629;--card:#F5F0E3;--card-2:#EAE3D1;--ink:#0F1E1F;--ink-2:#45504F;--ink-3:#5F6A69;--gold:#E6B53C;--rule:#D6CDB8;
+  --disp:"Bahnschrift","DIN Alternate","D-DIN","Barlow","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html{background:var(--board);color:var(--ink);font:400 16px/1.6 var(--body);-webkit-text-size-adjust:100%}
+body{margin:0;padding:0 16px 48px}
+header{max-width:820px;margin:0 auto;padding:16px 0}
+.back{color:#F5F0E3;font:600 15px/1 var(--disp);text-decoration:none;display:inline-block;padding:8px 0}
+.back:hover{color:var(--gold)}
+main{max-width:820px;margin:0 auto;background:var(--card);border-radius:16px;border-top:6px solid var(--accent);padding:28px 36px 40px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;font:600 13px/1.4 var(--disp)}
+.crumbs a{color:var(--accent-ink)}
+h1{margin:12px 0 18px;font:700 clamp(28px,5vw,40px)/1.1 var(--disp)}
+h2{margin:34px 0 10px;font:700 23px/1.2 var(--disp)}
+h3{margin:28px 0 8px;font:700 18px/1.3 var(--disp);color:var(--accent-ink)}
+h4{margin:20px 0 6px;font:700 16px/1.3 var(--disp)}
+p,ul,ol{margin:0 0 14px}
+.lead{font-size:18px;color:var(--ink-2)}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+a{color:var(--accent-ink)}
+code{font:500 .88em/1.4 var(--mono);background:var(--card-2);border-radius:4px;padding:.08em .35em;overflow-wrap:anywhere}
+pre{margin:0 0 16px;padding:14px 16px;background:var(--ink);color:#F5F0E3;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:13.5px;line-height:1.55;overflow-wrap:normal}
+blockquote{margin:0 0 16px;padding:10px 16px;background:var(--card-2);border-radius:10px}
+.tw{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule)}
+th{font:700 14px/1.3 var(--disp);color:var(--ink-2)}
+.origin{margin-top:40px;border-top:1px solid var(--rule)}
+.tasks{list-style:none;padding:0}
+.tasks>li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.tasks>li:last-child{border-bottom:0}
+.tasks>li>div{flex:1;min-width:0}
+.tasks p{margin:3px 0 0;color:var(--ink-2);font-size:15px}
+.tasks small{font:600 12px/1 var(--mono);color:var(--ink-3)}
+.ck{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent-ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-width:600px){main{padding:22px 18px 30px}}
+</style>
+</head>
+<body style="--accent:#8A63CF;--accent-ink:#5C3A9C">
+<header><a class="back" href="../index.html#/capstones">← Back to the roadmap</a></header>
+<main>
+<nav class="crumbs" aria-label="Topics"><a href="../index.html#/capstones">Capstones</a><span>C18</span></nav>
+<h1>Migrate a savepoint from a recipe</h1>
+<p class="lead">A declarative tool that migrates a savepoint between application versions: rename and drop operators, change state types incompatibly, split or merge keyed state, and verify the result before deploy.</p>
+<h2>The problem</h2>
+<p><a href="state-rewrite.html">Rewriting state by hand</a> means a new program for every change. Describe the change in a file instead, and let one tool carry it out and check it.</p>
+<h2>Example</h2>
+<pre><code>from: s3://sp/bars-v1
+to:   s3://sp/bars-v2
+steps:
+  - rename-uid:    { from: dedup, to: dedup-announcements }
+  - drop-operator: { uid: old-metrics }
+  - convert:       { uid: bars, state: volume, from: INT, to: BIGINT }
+  - rekey:         { uid: quotes, from: token, to: symbol, using: tokens.csv }</code></pre>
+<h2>The hard case</h2>
+<p><code>rekey</code>: a new key belongs to another key group, and so perhaps to another subtask. Two old keys can become the same new one, so you need a rule for merging.</p>
+<h2>How to check it</h2>
+<ol><li>A report per state: number of entries before and after, and samples.</li><li>A test start in a MiniCluster before the real one.</li><li>The new job, continued from the migrated savepoint, gives the same result as the new job run from the beginning.</li></ol>
+<h2>Build these first</h2>
+<p><a href="state-rewrite.html">State rewrite</a>, <a href="compatibility-matrix.html">compatibility matrix</a>.</p>
+<h2>Milestones</h2><p>Finish them in order. Each one must keep the earlier ones passing.</p><ol class="tasks"><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C18:0" aria-label="Done"><div><p>Spec format (rename UID, drop operator, map state type) and a reader that loads all keyed and operator state</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C18:1" aria-label="Done"><div><p>Transformations including incompatible type changes and keyed-state reshaping, written to a new savepoint</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C18:2" aria-label="Done"><div><p>Verifier: compare old and new state per key and dry-run restore in a MiniCluster</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C18:3" aria-label="Done"><div><p>Tested on a large RocksDB savepoint: correctness against a replay baseline and migration time measured</p></div></li></ol><h2>What makes it hard</h2><p>Built on <code>SavepointReader</code>, <code>SavepointWriter</code> and <code>StateBootstrapTransformation</code>, it requires knowing <code>TypeSerializerSnapshot</code> compatibility, UID hashing in <code>StreamGraphHasherV2</code>, max-parallelism constraints and why reading RocksDB savepoints can be slow.</p><h2>References</h2><ul><li><a href="https://flink.apache.org/2019/09/13/the-state-processor-api-how-to-read-write-and-modify-the-state-of-flink-applications/" target="_blank" rel="noopener">Flink blog: the State Processor API</a></li><li><a href="https://flink.apache.org/2020/01/29/state-unlocked-interacting-with-state-in-apache-flink/" target="_blank" rel="noopener">Flink blog: State Unlocked, interacting with state in Flink</a></li><li><a href="https://factorhouse.io/resources/flink/troubleshooting/flink-savepoint-upgrade/" target="_blank" rel="noopener">Factor House: Flink savepoint upgrades and failed restores</a></li></ul>
+</main>
+<script>
+(() => { // same storage and keys as the roadmap page, so ticks stay in step
+  const K = "flink-atlas:v1", read = () => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch { return {}; } };
+  const boxes = [...document.querySelectorAll('.ck')], paint = () => { const s = read(); boxes.forEach(b => { b.checked = !!s[b.dataset.k]; }); };
+  boxes.forEach(b => b.addEventListener('change', () => { const s = read(); if (b.checked) s[b.dataset.k] = 1; else delete s[b.dataset.k]; try { localStorage.setItem(K, JSON.stringify(s)); } catch {} }));
+  addEventListener('storage', paint); addEventListener('pageshow', paint); paint();
+})();
+</script>
+</body>
+</html>

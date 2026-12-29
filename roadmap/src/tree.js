@@ -20,6 +20,8 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 const keysOf = p => [...p.read.map(r => `r:${p.num}:${r[0]}`), ...p.code.map((_, i) => `c:${p.num}:${i}`), ...p.ex.map((_, i) => `x:${p.num}:${i}`), ...p.check.map((_, i) => `q:${p.num}:${i}`), ...finIds(p).map(id => `f:${id}`)];
 const tid = n => (byNum.get(n)?.mk ? 'M' : 'P') + n; // market topics are M**, Flink topics P**
 const finIds = p => (p.sub || []).flatMap(s => s.fin || []);
+// link to the problem statement page of an exercise (x:), a how-to step (h:) or a capstone id
+const plink = k => D.problems && D.problems[k] ? ` <a class="plink" href="problems/${D.problems[k]}.html">Problem statement</a>` : '';
 const ratio = ks => ks.length ? ks.filter(k => S[k]).length / ks.length : 0;
 const pctOf = p => ratio(keysOf(p));
 // finance terms are read inside the topics; each has one home subtopic and a "got it" tick keyed by its stable id
@@ -96,7 +98,7 @@ function drawEdges() {
 }
 
 // ---------- topic drawer
-const tick = (k, inner) => `<li><input class="ck" type="checkbox" data-k="${esc(k)}" ${S[k] ? 'checked' : ''} aria-label="Done"><span class="it">${inner}</span></li>`;
+const tick = (k, inner) => `<li><input class="ck" type="checkbox" autocomplete="off" data-k="${esc(k)}" ${S[k] ? 'checked' : ''} aria-label="Done"><span class="it">${inner}</span></li>`;
 const shortPath = p => { const s = p.replace(/\/$/, '').split('/'); return s.length > 4 ? `${s[0]}/…/${s.slice(-2).join('/')}${p.endsWith('/') ? '/' : ''}` : p; };
 function codeItem(path) {
   if (/^https?:\/\//.test(path)) { const m = path.match(/^https?:\/\/github\.com\/[^/]+\/([^/]+)\/(?:blob|tree)\/[^/]+\/(.+)$/); return `<a href="${esc(path)}" target="_blank" rel="noopener"><code>${esc(m ? `${m[1]}: ${shortPath(m[2])}` : path.replace(/^https?:\/\//, ''))}</code></a>`; }
@@ -114,7 +116,7 @@ const TYPE_LABEL = { DOCS: 'Docs', BLOG: 'Article', COURSE: 'Course', VIDEO: 'Vi
 const linkItem = l => `<a href="${esc(l[2])}" target="_blank" rel="noopener"><span class="ty">${esc(TYPE_LABEL[l[0]] || l[0])}</span>${esc(l[1])}</a>`;
 function termCard(t) {
   return `<article class="term" id="term-${esc(t.id)}">
-    <div class="th"><input class="ck" type="checkbox" data-k="f:${esc(t.id)}" ${S['f:' + t.id] ? 'checked' : ''} aria-label="Got it: ${esc(t.term)}"><h5>${esc(t.term)}</h5>${(t.aka || []).length ? `<span class="aka">${esc(t.aka.join(' · '))}</span>` : ''}</div>
+    <div class="th"><input class="ck" type="checkbox" autocomplete="off" data-k="f:${esc(t.id)}" ${S['f:' + t.id] ? 'checked' : ''} aria-label="Got it: ${esc(t.term)}"><h5>${esc(t.term)}</h5>${(t.aka || []).length ? `<span class="aka">${esc(t.aka.join(' · '))}</span>` : ''}</div>
     <p class="def">${esc(t.def)}</p>
     ${t.formula ? `<pre class="fx"><code>${esc(t.formula)}</code></pre>` : ''}
     ${t.why ? `<p class="why"><b>In Dalal Stream</b>${esc(t.why)}</p>` : ''}
@@ -136,7 +138,7 @@ function topicBody(p) {
   const blocks = p.sub.map((s, i) => `<section class="subt${s.mk ? ' mk' : ''}" id="sub-${p.num}-${i}"><h3><span class="sn">${i + 1}</span>${esc(s.t)}</h3>
     <ul class="pts">${s.pts.map(x => `<li>${x}</li>`).join('')}</ul>
     ${finBlock(s, `fin-${p.num}-${i}`)}
-    ${s.how.length ? `<ol class="steps">${s.how.map(m => `<li>${m}</li>`).join('')}</ol>` : ''}
+    ${s.how.length ? `<ol class="steps">${s.how.map((m, k) => `<li>${m}${plink(`h:${p.num}:${i}:${k}`)}</li>`).join('')}</ol>` : ''}
     ${(s.r || []).length ? `<h4>Read <small>${s.r.length}</small></h4><ul class="ticks">${s.r.map(j => readTick(p, p.read[j])).join('')}</ul>` : ''}
     ${(s.c || []).length ? `<h4>Source <small>${s.c.length}</small></h4><ul class="ticks">${s.c.map(j => codeTick(p, p.code[j], j)).join('')}</ul>` : ''}
     ${(s.f || []).length ? `<h4>Go deeper <small>optional</small></h4><div class="body sf">${s.f.map(j => frItem(p.further[j])).join('')}</div>` : ''}
@@ -160,8 +162,8 @@ function drawer(p) {
   ${pre.length || unlocks.length ? `<div class="prereq">${pre.length ? 'Builds on ' + pre.map(n => `<a href="#/t/${n}">${tid(n)}</a>`).join('') : ''}${unlocks.length ? '&nbsp; Unlocks ' + unlocks.map(q => `<a href="#/t/${q.num}">${tid(q.num)}</a>`).join('') : ''}</div>` : ''}
   ${topicBody(p)}
   ${spec.map(x => `<section><h3>${esc(x.title)}</h3>${x.items.map(([tt, c]) => `<div class="cmd"><header><span>${esc(tt)}</span><button type="button" data-copy>Copy</button></header><pre><code>${esc(c)}</code></pre></div>`).join('')}</section>`).join('')}
-  ${p.ex.some(isBuild) ? `<section class="mkb"><h3>Market build <small>${p.ex.filter(isBuild).length} steps · apply this topic to the platform</small></h3><ol class="ticks">${p.ex.map((e, j) => [e, j]).filter(([e]) => isBuild(e)).map(([[, title, body], j]) => tick(`x:${p.num}:${j}`, `<span class="quest"><b>${esc(title)}</b><p>${body}</p></span>`)).join('')}</ol></section>` : ''}
-  <section><h3>Exercises <small>${p.ex.filter(e => !isBuild(e)).length}</small></h3><ul class="ticks">${p.ex.map((e, j) => [e, j]).filter(([e]) => !isBuild(e)).sort((a, b) => (RANK[String(a[0][0]).toLowerCase()] ?? 9) - (RANK[String(b[0][0]).toLowerCase()] ?? 9) || a[1] - b[1]).map(([[tier, title, body], j]) => { const k = String(tier).toLowerCase(); return tick(`x:${p.num}:${j}`, `<span class="quest"><span class="tier-b ${k}"><i></i>${k}</span><b>${esc(title)}</b><p>${body}</p></span>`); }).join('')}</ul></section>
+  ${p.ex.some(isBuild) ? `<section class="mkb"><h3>Market build <small>${p.ex.filter(isBuild).length} steps · apply this topic to the platform</small></h3><ol class="ticks">${p.ex.map((e, j) => [e, j]).filter(([e]) => isBuild(e)).map(([[, title, body], j]) => tick(`x:${p.num}:${j}`, `<span class="quest"><b>${esc(title)}</b><p>${body}</p>${plink(`x:${p.num}:${j}`)}</span>`)).join('')}</ol></section>` : ''}
+  <section><h3>Exercises <small>${p.ex.filter(e => !isBuild(e)).length}</small></h3><ul class="ticks">${p.ex.map((e, j) => [e, j]).filter(([e]) => !isBuild(e)).sort((a, b) => (RANK[String(a[0][0]).toLowerCase()] ?? 9) - (RANK[String(b[0][0]).toLowerCase()] ?? 9) || a[1] - b[1]).map(([[tier, title, body], j]) => { const k = String(tier).toLowerCase(); return tick(`x:${p.num}:${j}`, `<span class="quest"><span class="tier-b ${k}"><i></i>${k}</span><b>${esc(title)}</b><p>${body}</p>${plink(`x:${p.num}:${j}`)}</span>`); }).join('')}</ul></section>
   <section><h3>Checkpoints <small>${p.check.length}</small></h3><ul class="ticks">${p.check.map((q, j) => tick(`q:${p.num}:${j}`, q)).join('')}</ul></section>
   ${more.length ? `<details><summary>More docs for this topic <small>${more.length}</small></summary><div class="body">${more.map(d => `<div class="fr"><span class="ty">DOCS</span><div><a href="${esc(docUrl(d[0]))}" target="_blank" rel="noopener">${esc(d[1])}</a></div></div>`).join('')}</div></details>` : ''}
   <div class="pager">${prev ? `<a href="#/t/${prev.num}"><small>← ${tid(prev.num)}</small>${esc(prev.title)}</a>` : ''}${next ? `<a href="#/t/${next.num}"><small>${tid(next.num)} →</small>${esc(next.title)}</a>` : ''}</div>
@@ -172,9 +174,9 @@ function drawer(p) {
 function capstones() {
   return `<div class="page"><h1>Capstones</h1><p>${D.projects.length} cross-layer builds with no tutorial to copy. Each names the internals it forces and ends in a measured or fault-tested milestone.</p>
   <div class="quests">${D.projects.map(c => `<article class="qc" id="${esc(c.id)}"><div class="hd"><span class="id">${esc(c.id)}</span>${c.src === 'yours' ? '<span class="yours">Your goal</span>' : ''}<span class="stars" title="Difficulty ${c.difficulty} of 5">${[1, 2, 3, 4, 5].map(n => `<i class="${n <= c.difficulty ? 'on' : ''}"></i>`).join('')}</span></div>
-    <div class="bd"><h3>${esc(c.name)}</h3><p>${esc(c.pitch)}</p>${c.hard ? `<p class="hard"><b>Forces:</b> ${esc(c.hard)}</p>` : ''}
+    <div class="bd"><h3>${esc(c.name)}</h3><p>${c.pitch}</p>${c.hard ? `<p class="hard"><b>Forces:</b> ${c.hard}</p>` : ''}${plink(c.id)}
     <div class="chips">${(c.phases || []).filter(n => byNum.has(n)).map(n => `<a href="#/t/${n}">${tid(n)}</a>`).join('')}</div>
-    <ul class="ticks">${(c.milestones || []).map((m, i) => tick(`m:${c.id}:${i}`, esc(m))).join('')}</ul>
+    <ul class="ticks">${(c.milestones || []).map((m, i) => tick(`m:${c.id}:${i}`, m)).join('')}</ul>
     <div class="refs">${(c.refs || []).map(r => `<a href="${esc(r[1])}" target="_blank" rel="noopener">${esc(r[0])}</a>`).join('')}</div></div></article>`).join('')}</div></div>`;
 }
 // ---------- the project, in learning order: every build step and market topic on one page
@@ -186,7 +188,7 @@ function buildView() {
     const steps = p.ex.map((e, j) => [e, j]).filter(([e]) => isBuild(e)); if (!steps.length) return '';
     const ks = steps.map(([, j]) => `x:${p.num}:${j}`), ms = (p.sub || []).find(s => s.mk);
     return `<article class="bstep" style="--accent:${t.color};--accent-ink:${t.ink}"><a class="bh" href="#/t/${p.num}"><span class="num">${tid(p.num)}</span><b>${esc(ms ? ms.t.replace(/^Market build\s*·\s*/, '') : p.title)}</b><span class="bp">${fmt(ratio(ks))}</span></a>
-      <small class="bt">Uses ${esc(p.title)}</small><ol class="ticks">${steps.map(([[, title, body], j]) => tick(`x:${p.num}:${j}`, `<span class="quest"><b>${esc(title)}</b><p>${body}</p></span>`)).join('')}</ol></article>`;
+      <small class="bt">Uses ${esc(p.title)}</small><ol class="ticks">${steps.map(([[, title, body], j]) => tick(`x:${p.num}:${j}`, `<span class="quest"><b>${esc(title)}</b><p>${body}</p>${plink(`x:${p.num}:${j}`)}</span>`)).join('')}</ol></article>`;
   }).join('');
   const mine = D.projects.filter(c => c.src === 'yours' && (c.phases || []).some(n => byNum.get(n)?.mk));
   return `<div class="page build"><h1>Dalal Stream <small>${fmt(ratio(buildKeys()))}</small></h1>
@@ -281,6 +283,8 @@ $('#importfile').addEventListener('change', async e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && /^#\/t\//.test(location.hash)) location.hash = cur === 'tree' ? '#/' : '#/' + cur; });
 let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(drawEdges, 80); });
 window.addEventListener('hashchange', route);
+// back from a problem page: the browser may restore this page from memory, with old ticks
+window.addEventListener('pageshow', e => { if (e.persisted) { try { S = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch {} cur = ''; route(); } });
 window.addEventListener('storage', e => { if (e.key === KEY) { try { S = JSON.parse(e.newValue || '{}'); } catch {} cur = ''; route(); } });
 document.fonts && document.fonts.ready.then(drawEdges);
 route();

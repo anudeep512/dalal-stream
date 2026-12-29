@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A billion events a day on Kubernetes · problem statement</title>
+<style>:root{--board:#0D2629;--card:#F5F0E3;--card-2:#EAE3D1;--ink:#0F1E1F;--ink-2:#45504F;--ink-3:#5F6A69;--gold:#E6B53C;--rule:#D6CDB8;
+  --disp:"Bahnschrift","DIN Alternate","D-DIN","Barlow","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html{background:var(--board);color:var(--ink);font:400 16px/1.6 var(--body);-webkit-text-size-adjust:100%}
+body{margin:0;padding:0 16px 48px}
+header{max-width:820px;margin:0 auto;padding:16px 0}
+.back{color:#F5F0E3;font:600 15px/1 var(--disp);text-decoration:none;display:inline-block;padding:8px 0}
+.back:hover{color:var(--gold)}
+main{max-width:820px;margin:0 auto;background:var(--card);border-radius:16px;border-top:6px solid var(--accent);padding:28px 36px 40px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;font:600 13px/1.4 var(--disp)}
+.crumbs a{color:var(--accent-ink)}
+h1{margin:12px 0 18px;font:700 clamp(28px,5vw,40px)/1.1 var(--disp)}
+h2{margin:34px 0 10px;font:700 23px/1.2 var(--disp)}
+h3{margin:28px 0 8px;font:700 18px/1.3 var(--disp);color:var(--accent-ink)}
+h4{margin:20px 0 6px;font:700 16px/1.3 var(--disp)}
+p,ul,ol{margin:0 0 14px}
+.lead{font-size:18px;color:var(--ink-2)}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+a{color:var(--accent-ink)}
+code{font:500 .88em/1.4 var(--mono);background:var(--card-2);border-radius:4px;padding:.08em .35em;overflow-wrap:anywhere}
+pre{margin:0 0 16px;padding:14px 16px;background:var(--ink);color:#F5F0E3;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:13.5px;line-height:1.55;overflow-wrap:normal}
+blockquote{margin:0 0 16px;padding:10px 16px;background:var(--card-2);border-radius:10px}
+.tw{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule)}
+th{font:700 14px/1.3 var(--disp);color:var(--ink-2)}
+.origin{margin-top:40px;border-top:1px solid var(--rule)}
+.tasks{list-style:none;padding:0}
+.tasks>li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.tasks>li:last-child{border-bottom:0}
+.tasks>li>div{flex:1;min-width:0}
+.tasks p{margin:3px 0 0;color:var(--ink-2);font-size:15px}
+.tasks small{font:600 12px/1 var(--mono);color:var(--ink-3)}
+.ck{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent-ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-width:600px){main{padding:22px 18px 30px}}
+</style>
+</head>
+<body style="--accent:#8A63CF;--accent-ink:#5C3A9C">
+<header><a class="back" href="../index.html#/capstones">← Back to the roadmap</a></header>
+<main>
+<nav class="crumbs" aria-label="Topics"><a href="../index.html#/capstones">Capstones</a><span>C01</span></nav>
+<h1>A billion events a day on Kubernetes</h1>
+<p class="lead">A production streaming platform on Flink that processes 1B+ events per day, with bursts of millions per second: Kafka → Flink on Kubernetes (operator + autoscaler) → exactly-once sink to a lakehouse, with large keyed state, incremental checkpoints to S3, observability, and a load-and-chaos test proving the throughput, latency and recovery targets.</p>
+<h2>The problem</h2>
+<p>One job on a laptop proves nothing about a platform. You have to choose sizes before you build, run for hours, survive failures, and show with numbers that no row was lost.</p>
+<p>A billion a day is about 11,600 events per second on average. With a burst of 2 million per second, the peak is 170 times the average, so the peak decides the design.</p>
+<h2>What goes in and comes out</h2>
+<div class="tw"><table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>input</td><td>a Kafka topic with numbered events per key, from your own generator</td></tr><tr><td>job</td><td>one keyed aggregation with large state on RocksDB</td></tr><tr><td>output</td><td>an Iceberg table, committed once per checkpoint</td></tr><tr><td>proof</td><td>a checker that compares the numbers sent with the rows in the table</td></tr></tbody></table></div>
+<h2>How to check it</h2>
+<p>For each key, the sequence numbers in Iceberg run from 1 to N without a gap or a repeat, after every kind of failure. &quot;The job is green again&quot; is not a check.</p>
+<h2>Build these first</h2>
+<p><a href="capacity-calculator.html">Capacity calculator</a>, <a href="compose-platform.html">compose platform</a>, <a href="chaos-harness.html">chaos harness</a>.</p>
+<h2>Milestones</h2><p>Finish them in order. Each one must keep the earlier ones passing.</p><ol class="tasks"><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C01:0" aria-label="Done"><div><p>Kafka → Flink → Iceberg running as a FlinkDeployment on kind, then on a cloud cluster: exactly-once on, one keyed aggregation on RocksDB with incremental S3 checkpoints</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C01:1" aria-label="Done"><div><p>A written capacity model (events/s per slot, state bytes per key, checkpoint size and duration) that sets parallelism, maxParallelism and TaskManager memory instead of guessing</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C01:2" aria-label="Done"><div><p>Observability: Prometheus and Grafana for consumer lag, busy/backpressured time, checkpoint duration and size, RocksDB native metrics and end-to-end latency, with alerts and runbooks</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C01:3" aria-label="Done"><div><p>Load-and-chaos proof: sustain 1B+/day with a multi-million/s burst while killing TaskManagers and the JobManager and partitioning the network; report p99 latency, recovery time and zero lost or duplicated rows in Iceberg</p></div></li></ol><h2>What makes it hard</h2><p>Every layer at once: Kafka partition-to-split assignment and watermarks, key-group sizing (<code>maxParallelism</code>) so rescaling stays cheap, RocksDB memory inside managed memory, incremental checkpoints and the <code>SharedStateRegistry</code> on S3, the Iceberg two-phase committer under checkpoint timeouts, and the autoscaler's true-processing-rate model reacting to bursts without restart storms.</p><h2>References</h2><ul><li><a href="https://shopify.engineering/blogs/engineering/optimizing-apache-flink-applications-tips" target="_blank" rel="noopener">Shopify Engineering: optimizing Apache Flink applications (large state tips)</a></li><li><a href="https://www.reddit.com/r/RedditEng/comments/1ijcfge/scaling_our_apache_flink_powered_realtime_ad/" target="_blank" rel="noopener">RedditEng: scaling a Flink-powered real-time ad event validation pipeline</a></li><li><a href="https://beam.apache.org/blog/apache-beam-flink-and-kubernetes/" target="_blank" rel="noopener">Self-managed streaming at very high event rates with Flink and the Kubernetes operator</a></li><li><a href="https://iceberg.apache.org/docs/1.10.0/flink-writes/" target="_blank" rel="noopener">Apache Iceberg docs: Flink writes (exactly-once sink)</a></li></ul>
+</main>
+<script>
+(() => { // same storage and keys as the roadmap page, so ticks stay in step
+  const K = "flink-atlas:v1", read = () => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch { return {}; } };
+  const boxes = [...document.querySelectorAll('.ck')], paint = () => { const s = read(); boxes.forEach(b => { b.checked = !!s[b.dataset.k]; }); };
+  boxes.forEach(b => b.addEventListener('change', () => { const s = read(); if (b.checked) s[b.dataset.k] = 1; else delete s[b.dataset.k]; try { localStorage.setItem(K, JSON.stringify(s)); } catch {} }));
+  addEventListener('storage', paint); addEventListener('pageshow', paint); paint();
+})();
+</script>
+</body>
+</html>

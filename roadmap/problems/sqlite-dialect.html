@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A SQLite dialect for Flink's JDBC connector · problem statement</title>
+<style>:root{--board:#0D2629;--card:#F5F0E3;--card-2:#EAE3D1;--ink:#0F1E1F;--ink-2:#45504F;--ink-3:#5F6A69;--gold:#E6B53C;--rule:#D6CDB8;
+  --disp:"Bahnschrift","DIN Alternate","D-DIN","Barlow","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html{background:var(--board);color:var(--ink);font:400 16px/1.6 var(--body);-webkit-text-size-adjust:100%}
+body{margin:0;padding:0 16px 48px}
+header{max-width:820px;margin:0 auto;padding:16px 0}
+.back{color:#F5F0E3;font:600 15px/1 var(--disp);text-decoration:none;display:inline-block;padding:8px 0}
+.back:hover{color:var(--gold)}
+main{max-width:820px;margin:0 auto;background:var(--card);border-radius:16px;border-top:6px solid var(--accent);padding:28px 36px 40px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;font:600 13px/1.4 var(--disp)}
+.crumbs a{color:var(--accent-ink)}
+h1{margin:12px 0 18px;font:700 clamp(28px,5vw,40px)/1.1 var(--disp)}
+h2{margin:34px 0 10px;font:700 23px/1.2 var(--disp)}
+h3{margin:28px 0 8px;font:700 18px/1.3 var(--disp);color:var(--accent-ink)}
+h4{margin:20px 0 6px;font:700 16px/1.3 var(--disp)}
+p,ul,ol{margin:0 0 14px}
+.lead{font-size:18px;color:var(--ink-2)}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+a{color:var(--accent-ink)}
+code{font:500 .88em/1.4 var(--mono);background:var(--card-2);border-radius:4px;padding:.08em .35em;overflow-wrap:anywhere}
+pre{margin:0 0 16px;padding:14px 16px;background:var(--ink);color:#F5F0E3;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:13.5px;line-height:1.55;overflow-wrap:normal}
+blockquote{margin:0 0 16px;padding:10px 16px;background:var(--card-2);border-radius:10px}
+.tw{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule)}
+th{font:700 14px/1.3 var(--disp);color:var(--ink-2)}
+.origin{margin-top:40px;border-top:1px solid var(--rule)}
+.tasks{list-style:none;padding:0}
+.tasks>li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.tasks>li:last-child{border-bottom:0}
+.tasks>li>div{flex:1;min-width:0}
+.tasks p{margin:3px 0 0;color:var(--ink-2);font-size:15px}
+.tasks small{font:600 12px/1 var(--mono);color:var(--ink-3)}
+.ck{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent-ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-width:600px){main{padding:22px 18px 30px}}
+</style>
+</head>
+<body style="--accent:#4F9C8B;--accent-ink:#2B6B5D">
+<header><a class="back" href="../index.html#/t/02">← Back to the roadmap</a></header>
+<main>
+<nav class="crumbs" aria-label="Topics"><a href="../index.html#/t/02">P02 · Flink SQL and the Table API as a power user</a><a href="../index.html#/t/18">P18 · The connector ecosystem</a><a href="../index.html#/t/31">M31 · Custom market connectors — broker WebSocket source, poller source, SQLite Sink V2</a><a href="../index.html#/t/27">M27 · SQLite as the serving store for Flink results</a></nav>
+<h1>A SQLite dialect for Flink's JDBC connector</h1>
+
+<h2>The problem</h2>
+<p>Flink's JDBC connector speaks to a database through a <em>dialect</em>, which knows how to quote names, write an upsert and convert types. There is none for SQLite, so <code>'url' = 'jdbc:sqlite:market.db'</code> fails. Write it.</p>
+<h2>What you build</h2>
+<pre><code>class SqliteDialect extends AbstractDialect
+class SqliteFactory implements JdbcFactory          // acceptsURL: jdbc:sqlite:
+class SqliteDialectConverter extends AbstractDialectConverter</code></pre>
+<p>registered in <code>META-INF/services</code>. Check the interface names against the version of <code>flink-connector-jdbc</code> you use, because the factory was renamed from <code>JdbcDialectFactory</code>.</p>
+<h2>Examples</h2>
+<p>For table <code>quotes_latest</code> with columns <code>symbol, ltp, ts</code> and key <code>symbol</code>:</p>
+<div class="tw"><table><thead><tr><th>Call</th><th>Result</th></tr></thead><tbody><tr><td><code>quoteIdentifier(&quot;order&quot;)</code></td><td><code>&quot;order&quot;</code> with double quotes</td></tr><tr><td><code>acceptsURL(&quot;jdbc:sqlite:market.db&quot;)</code></td><td><code>true</code></td></tr><tr><td><code>acceptsURL(&quot;jdbc:postgresql://db&quot;)</code></td><td><code>false</code></td></tr></tbody></table></div>
+<p><code>getUpsertStatement(...)</code>, wrapped here for reading:</p>
+<pre><code>INSERT INTO &quot;quotes_latest&quot;(&quot;symbol&quot;, &quot;ltp&quot;, &quot;ts&quot;) VALUES (:symbol, :ltp, :ts)
+ON CONFLICT(&quot;symbol&quot;) DO UPDATE SET &quot;ltp&quot;=excluded.&quot;ltp&quot;, &quot;ts&quot;=excluded.&quot;ts&quot;</code></pre>
+<p>The key columns are not in the <code>SET</code> list.</p>
+<h2>Stages</h2>
+<ol><li><b>Fail first.</b> Save the error you get without a dialect.</li><li><b>Dialect and factory.</b> Unit-test the strings above, without a database.</li><li><b>A table whose columns are all key columns.</b> <code>DO UPDATE SET</code> with nothing after it is a syntax error. Use <code>DO NOTHING</code>.</li><li><b>Types.</b> SQLite stores only integer, real, text and blob. Decide how to keep these, and write converters:</li></ol>
+<div class="tw"><table><thead><tr><th>Flink type</th><th>Suggested storage</th><th>Why</th></tr></thead><tbody><tr><td><code>TIMESTAMP_LTZ(3)</code></td><td><code>INTEGER</code>, epoch milliseconds</td><td>sorts correctly, no time zone</td></tr><tr><td><code>DECIMAL(18, 4)</code></td><td><code>TEXT</code></td><td><code>REAL</code> loses digits</td></tr><tr><td><code>BOOLEAN</code></td><td><code>INTEGER</code> 0 or 1</td><td></td></tr></tbody></table></div>
+<ol><li><b>End to end.</b> <code>INSERT INTO bars_1m SELECT ...</code> from Flink SQL, twice.</li></ol>
+<h2>Done when</h2>
+<ul><li>The second insert leaves the row count unchanged.</li><li>A round trip keeps <code>2026-12-16 09:15:00.123</code> IST to the millisecond, and <code>0.1000</code> as a decimal.</li><li>A delete in the changelog removes the row.</li></ul>
+<section class="origin"><h2>Tick it off on the roadmap</h2><p>These roadmap tasks are covered by this problem. A tick here also shows on the roadmap.</p><ul class="tasks"><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:02:30" aria-label="Done"><div><b>Write the SQLite dialect</b> <small>P02</small><p>Implement <code>SqliteDialect</code> (double-quote identifiers, <code>INSERT … ON CONFLICT(pk) DO UPDATE SET col=excluded.col</code>) and <code>SqliteFactory</code>, registered in <code>META-INF/services</code>. Done when a JDBC table with <code>url='jdbc:sqlite:market.db'</code> and a primary key accepts an upsert INSERT without 'dialect not found'.</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:18:26" aria-label="Done"><div><b>Write the SQLite dialect</b> <small>P18</small><p>Implement <code>SqliteDialect extends AbstractDialect</code> with <code>getUpsertStatement()</code> producing <code>INSERT … ON CONFLICT(pk) DO UPDATE SET …</code>, and a <code>SqliteFactory</code> accepting <code>jdbc:sqlite:</code>. A Flink SQL <code>INSERT INTO bars_1m</code> must succeed.</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:18:27" aria-label="Done"><div><b>Map types honestly</b> <small>P18</small><p>List the Flink types SQLite cannot store natively (TIMESTAMP_LTZ, DECIMAL) and decide the storage form in <code>supportedTypes()</code> and the converter. A round-trip test must preserve IST timestamps to the millisecond.</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:31:11" aria-label="Done"><div><b>A SQLite JdbcFactory</b> <small>M31</small><p>Implement <code>JdbcFactory</code> with <code>acceptsURL()</code> for <code>jdbc:sqlite:</code> and a dialect whose <code>getUpsertStatement()</code> emits ON CONFLICT … DO UPDATE. Register it in META-INF/services and assert the SQL for <code>quotes_latest</code>.</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:27:14" aria-label="Done"><div><b>A SQLite JdbcFactory and dialect</b> <small>M27</small><p>Copy <code>DerbyFactory</code>/<code>DerbyDialect</code>: <code>acceptsURL</code> on <code>jdbc:sqlite:</code>, double-quote identifiers, and an upsert as <code>ON CONFLICT(pk) DO UPDATE SET c=excluded.c</code>. Register it in <code>META-INF/services/org.apache.flink.connector.jdbc.core.database.JdbcFactory</code> and unit-test the generated SQL.</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:31:23" aria-label="Done"><div><b>A SQLite module for flink-connector-jdbc</b> <small>M31</small><p>Lay out a <code>flink-connector-jdbc-sqlite</code> module mirroring the Postgres one: factory, dialect, converter and tests. Run a Flink SQL <code>INSERT</code> into a <code>jdbc:sqlite:</code> table end to end.</p></div></li></ul></section>
+</main>
+<script>
+(() => { // same storage and keys as the roadmap page, so ticks stay in step
+  const K = "flink-atlas:v1", read = () => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch { return {}; } };
+  const boxes = [...document.querySelectorAll('.ck')], paint = () => { const s = read(); boxes.forEach(b => { b.checked = !!s[b.dataset.k]; }); };
+  boxes.forEach(b => b.addEventListener('change', () => { const s = read(); if (b.checked) s[b.dataset.k] = 1; else delete s[b.dataset.k]; try { localStorage.setItem(K, JSON.stringify(s)); } catch {} }));
+  addEventListener('storage', paint); addEventListener('pageshow', paint); paint();
+})();
+</script>
+</body>
+</html>

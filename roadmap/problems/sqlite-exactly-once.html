@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exactly-once writes to SQLite · problem statement</title>
+<style>:root{--board:#0D2629;--card:#F5F0E3;--card-2:#EAE3D1;--ink:#0F1E1F;--ink-2:#45504F;--ink-3:#5F6A69;--gold:#E6B53C;--rule:#D6CDB8;
+  --disp:"Bahnschrift","DIN Alternate","D-DIN","Barlow","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html{background:var(--board);color:var(--ink);font:400 16px/1.6 var(--body);-webkit-text-size-adjust:100%}
+body{margin:0;padding:0 16px 48px}
+header{max-width:820px;margin:0 auto;padding:16px 0}
+.back{color:#F5F0E3;font:600 15px/1 var(--disp);text-decoration:none;display:inline-block;padding:8px 0}
+.back:hover{color:var(--gold)}
+main{max-width:820px;margin:0 auto;background:var(--card);border-radius:16px;border-top:6px solid var(--accent);padding:28px 36px 40px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;font:600 13px/1.4 var(--disp)}
+.crumbs a{color:var(--accent-ink)}
+h1{margin:12px 0 18px;font:700 clamp(28px,5vw,40px)/1.1 var(--disp)}
+h2{margin:34px 0 10px;font:700 23px/1.2 var(--disp)}
+h3{margin:28px 0 8px;font:700 18px/1.3 var(--disp);color:var(--accent-ink)}
+h4{margin:20px 0 6px;font:700 16px/1.3 var(--disp)}
+p,ul,ol{margin:0 0 14px}
+.lead{font-size:18px;color:var(--ink-2)}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+a{color:var(--accent-ink)}
+code{font:500 .88em/1.4 var(--mono);background:var(--card-2);border-radius:4px;padding:.08em .35em;overflow-wrap:anywhere}
+pre{margin:0 0 16px;padding:14px 16px;background:var(--ink);color:#F5F0E3;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:13.5px;line-height:1.55;overflow-wrap:normal}
+blockquote{margin:0 0 16px;padding:10px 16px;background:var(--card-2);border-radius:10px}
+.tw{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule)}
+th{font:700 14px/1.3 var(--disp);color:var(--ink-2)}
+.origin{margin-top:40px;border-top:1px solid var(--rule)}
+.tasks{list-style:none;padding:0}
+.tasks>li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.tasks>li:last-child{border-bottom:0}
+.tasks>li>div{flex:1;min-width:0}
+.tasks p{margin:3px 0 0;color:var(--ink-2);font-size:15px}
+.tasks small{font:600 12px/1 var(--mono);color:var(--ink-3)}
+.ck{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent-ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-width:600px){main{padding:22px 18px 30px}}
+</style>
+</head>
+<body style="--accent:#C2475F;--accent-ink:#8E2338">
+<header><a class="back" href="../index.html#/t/16">← Back to the roadmap</a></header>
+<main>
+<nav class="crumbs" aria-label="Topics"><a href="../index.html#/t/16">P16 · Checkpointing and recovery</a><a href="../index.html#/t/17">P17 · Sources, sinks and end-to-end exactly-once</a><a href="../index.html#/t/27">M27 · SQLite as the serving store for Flink results</a><a href="../index.html#/t/31">M31 · Custom market connectors — broker WebSocket source, poller source, SQLite Sink V2</a><a href="../index.html#/t/23">P23 · Testing and performance engineering</a></nav>
+<h1>Exactly-once writes to SQLite</h1>
+
+<h2>The problem</h2>
+<p>SQLite cannot prepare a transaction, close, and commit it later after a crash. So the usual two-phase commit does not work. But you can write the rows <em>and a note that this checkpoint is done</em> in the same transaction. If Flink asks again, you look at the note.</p>
+<h2>What you build</h2>
+<pre><code>class SqliteBarSink implements Sink&lt;Bar&gt;, SupportsCommitter&lt;BarBatch&gt;
+class SqliteBarWriter implements CommittingSinkWriter&lt;Bar, BarBatch&gt;
+class SqliteCommitter implements Committer&lt;BarBatch&gt;
+record BarBatch(long checkpointId, String writerId, List&lt;Bar&gt; rows)</code></pre>
+<pre><code>CREATE TABLE sink_commits (
+  job TEXT, sink_id TEXT, checkpoint_id INTEGER, committed_at INTEGER,
+  PRIMARY KEY (job, sink_id, checkpoint_id)
+) STRICT;</code></pre>
+<h2>Example</h2>
+<div class="tw"><table><thead><tr><th>Call</th><th>Rows in <code>bars_1m</code></th><th><code>sink_commits</code></th></tr></thead><tbody><tr><td>commit(checkpoint 1, 3 rows)</td><td>3</td><td>1</td></tr><tr><td>commit(checkpoint 1, the same 3 rows) again</td><td>3</td><td>1, and <code>signalAlreadyCommitted()</code> is called</td></tr><tr><td>commit(checkpoint 2, 2 rows)</td><td>5</td><td>1, 2</td></tr><tr><td>crash in the middle of checkpoint 3</td><td>5</td><td>1, 2</td></tr></tbody></table></div>
+<h2>Stages</h2>
+<ol><li><b>The writer</b> collects rows and hands them over in <code>prepareCommit()</code>. How does it know the checkpoint id? Look at what your Flink version gives you.</li><li><b>A serializer</b> for the batch. The rows are stored in Flink's checkpoint until they are committed. That is the price of this design.</li><li><b>The committer</b>: <code>BEGIN IMMEDIATE</code>, look for the note, write the rows, write the note, <code>COMMIT</code>.</li><li><b>Four writers, one committer.</b> Each writer sends its own batch for the same checkpoint. With <code>checkpoint_id</code> alone as the note, the second batch would be skipped. Put the writer into <code>sink_id</code>, or merge the batches first.</li><li><b><code>SQLITE_BUSY</code></b> means try again later, not fail. Use <code>retryLater()</code>.</li><li><b>The job restarts without state.</b> Checkpoint ids begin again at 1, and every note from the old run would match. Find a value for <code>job</code> that prevents this.</li><li>Unit-test the committer with a temporary database file.</li></ol>
+<h2>Done when</h2>
+<ul><li>The table is a test.</li><li>Killing the job at random during a replay gives the same <code>bars_1m</code> as an undisturbed run. See the <a href="two-phase-sink.html">crash harness</a> for how to kill it.</li><li>A full replay with writer parallelism 4 has no <code>SQLITE_BUSY</code> left over.</li></ul>
+<h2>Think about</h2>
+<ul><li>Bars are upserts on <code>(symbol, ts)</code>, so writing one twice does no harm anyway. For which tables do you really need the note?</li></ul>
+<section class="origin"><h2>Tick it off on the roadmap</h2><p>These roadmap tasks are covered by this problem. A tick here also shows on the roadmap.</p><ul class="tasks"><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:16:27" aria-label="Done"><div><b>Add the sink_commits table</b> <small>P16</small><p>Make the bars sink write rows and <code>INSERT INTO sink_commits(job, sink_id, checkpoint_id, committed_at)</code> in one transaction on <code>notifyCheckpointComplete</code>, skipping a checkpoint id already present.</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:17:30" aria-label="Done"><div><b>Write the staging writer</b> <small>P17</small><p>Implement <code>SqliteBarWriter</code> (a <code>CommittingSinkWriter</code>) that buffers bars and returns a committable holding the rows and the checkpoint id from <code>prepareCommit()</code>.</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:17:31" aria-label="Done"><div><b>Write the SQLite committer</b> <small>P17</small><p>Implement <code>SqliteCommitter.commit()</code>: one transaction that upserts the rows and inserts into <code>sink_commits</code>, skipping ids already committed. A retried commit must leave row counts unchanged.</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:17:32" aria-label="Done"><div><b>Force the committer to parallelism 1</b> <small>P17</small><p>Run writers at parallelism 4 and the committer at 1 so only one connection writes <code>market.db</code>. Confirm with <code>PRAGMA</code> lock checks or logs that no <code>SQLITE_BUSY</code> occurred during a full replay.</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:27:22" aria-label="Done"><div><b>Exactly-once via sink_commits</b> <small>M27</small><p>Build a Sink V2 with <code>SupportsCommitter</code>: the writer buffers per checkpoint, and the committer runs <code>BEGIN IMMEDIATE</code>, writes the batch plus a <code>sink_commits(job, sink_id, checkpoint_id)</code> row, then commits. On retry, skip any checkpoint id already present.</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:31:16" aria-label="Done"><div><b>Sink V2 for SQLite</b> <small>M31</small><p>Writer buffers rows; <code>prepareCommit()</code> returns a committable with rows and checkpoint id; the committer writes rows plus a <code>sink_commits</code> row in one IMMEDIATE transaction and calls <code>signalAlreadyCommitted()</code> if the id exists.</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:23:24" aria-label="Done"><div><b>Test the SQLite committer</b> <small>P23</small><p>Unit test <code>SqliteCommitter</code> with a temp <code>market.db</code>: commit, retry the same committable, commit the next. Row counts and <code>sink_commits</code> must match expectations exactly.</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="x:31:22" aria-label="Done"><div><b>One SQLite writer, parallel writers</b> <small>M31</small><p>Run writers at parallelism 4 and funnel committables into one committer with <code>StandardSinkTopologies</code>. At 50,000 rows/s show no SQLITE_BUSY and steady commit latency.</p></div></li></ul></section>
+</main>
+<script>
+(() => { // same storage and keys as the roadmap page, so ticks stay in step
+  const K = "flink-atlas:v1", read = () => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch { return {}; } };
+  const boxes = [...document.querySelectorAll('.ck')], paint = () => { const s = read(); boxes.forEach(b => { b.checked = !!s[b.dataset.k]; }); };
+  boxes.forEach(b => b.addEventListener('change', () => { const s = read(); if (b.checked) s[b.dataset.k] = 1; else delete s[b.dataset.k]; try { localStorage.setItem(K, JSON.stringify(s)); } catch {} }));
+  addEventListener('storage', paint); addEventListener('pageshow', paint); paint();
+})();
+</script>
+</body>
+</html>

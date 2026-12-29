@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What kind of day is it? · problem statement</title>
+<style>:root{--board:#0D2629;--card:#F5F0E3;--card-2:#EAE3D1;--ink:#0F1E1F;--ink-2:#45504F;--ink-3:#5F6A69;--gold:#E6B53C;--rule:#D6CDB8;
+  --disp:"Bahnschrift","DIN Alternate","D-DIN","Barlow","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+html{background:var(--board);color:var(--ink);font:400 16px/1.6 var(--body);-webkit-text-size-adjust:100%}
+body{margin:0;padding:0 16px 48px}
+header{max-width:820px;margin:0 auto;padding:16px 0}
+.back{color:#F5F0E3;font:600 15px/1 var(--disp);text-decoration:none;display:inline-block;padding:8px 0}
+.back:hover{color:var(--gold)}
+main{max-width:820px;margin:0 auto;background:var(--card);border-radius:16px;border-top:6px solid var(--accent);padding:28px 36px 40px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;font:600 13px/1.4 var(--disp)}
+.crumbs a{color:var(--accent-ink)}
+h1{margin:12px 0 18px;font:700 clamp(28px,5vw,40px)/1.1 var(--disp)}
+h2{margin:34px 0 10px;font:700 23px/1.2 var(--disp)}
+h3{margin:28px 0 8px;font:700 18px/1.3 var(--disp);color:var(--accent-ink)}
+h4{margin:20px 0 6px;font:700 16px/1.3 var(--disp)}
+p,ul,ol{margin:0 0 14px}
+.lead{font-size:18px;color:var(--ink-2)}
+ul,ol{padding-left:24px}
+li{margin:4px 0}
+a{color:var(--accent-ink)}
+code{font:500 .88em/1.4 var(--mono);background:var(--card-2);border-radius:4px;padding:.08em .35em;overflow-wrap:anywhere}
+pre{margin:0 0 16px;padding:14px 16px;background:var(--ink);color:#F5F0E3;border-radius:10px;overflow-x:auto}
+pre code{background:none;padding:0;font-size:13.5px;line-height:1.55;overflow-wrap:normal}
+blockquote{margin:0 0 16px;padding:10px 16px;background:var(--card-2);border-radius:10px}
+.tw{overflow-x:auto;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule)}
+th{font:700 14px/1.3 var(--disp);color:var(--ink-2)}
+.origin{margin-top:40px;border-top:1px solid var(--rule)}
+.tasks{list-style:none;padding:0}
+.tasks>li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.tasks>li:last-child{border-bottom:0}
+.tasks>li>div{flex:1;min-width:0}
+.tasks p{margin:3px 0 0;color:var(--ink-2);font-size:15px}
+.tasks small{font:600 12px/1 var(--mono);color:var(--ink-3)}
+.ck{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--accent-ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (max-width:600px){main{padding:22px 18px 30px}}
+</style>
+</head>
+<body style="--accent:#D69A1E;--accent-ink:#8A5F07">
+<header><a class="back" href="../index.html#/capstones">← Back to the roadmap</a></header>
+<main>
+<nav class="crumbs" aria-label="Topics"><a href="../index.html#/capstones">Capstones</a><span>C46</span></nav>
+<h1>What kind of day is it?</h1>
+<p class="lead">Combine end-of-day FII/DII cash flows and participant-wise OI with live index futures and options flow to label each session's regime (long build-up, short covering, distribution) and test whether yesterday's regime predicts today's open.</p>
+<h2>The problem</h2>
+<p>Prices rise. Do people open new positions, or close old bets against the market? Price and open interest together tell the difference.</p>
+<h2>The labels</h2>
+<div class="tw"><table><thead><tr><th>Price</th><th>Open interest</th><th>Label</th></tr></thead><tbody><tr><td>up</td><td>up</td><td>long build-up</td></tr><tr><td>down</td><td>up</td><td>short build-up</td></tr><tr><td>up</td><td>down</td><td>short covering</td></tr><tr><td>down</td><td>down</td><td>long unwinding</td></tr></tbody></table></div>
+<p>Example: NIFTY futures +0.8 %, open interest -3 %: short covering.</p>
+<p>If both hardly move, there is no label. Set the limits before you look at the results.</p>
+<h2>What you build</h2>
+<ol><li>Three years of end-of-day data, loaded into the database and as state into the job.</li><li>One label per day.</li><li>During the day, a preliminary label every 5 minutes.</li></ol>
+<h2>How to check it</h2>
+<ul><li>State from the <a href="bootstrap-state.html">State Processor API</a> equals the state from replaying everything.</li><li>The question &quot;does yesterday's label predict today's opening?&quot; gets an honest answer: the hit rate, the number of days, and the rate you would get by always saying &quot;up&quot;.</li></ul>
+<p>If the hit rate is no better than that, this is a valid result. Report it.</p>
+<h2>Milestones</h2><p>Finish them in order. Each one must keep the earlier ones passing.</p><ol class="tasks"><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C46:0" aria-label="Done"><div><p>History: participant OI and FII/DII flows backfilled for three years into <code>participant_oi</code> and <code>fii_dii_flows</code></p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C46:1" aria-label="Done"><div><p>Regime job: a daily label per session from EOD data, written once with idempotent upserts</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C46:2" aria-label="Done"><div><p>Live layer: intraday futures OI change and price mix with yesterday's regime into a live label every 5 minutes</p></div></li><li><input class="ck" type="checkbox" autocomplete="off" data-k="m:C46:3" aria-label="Done"><div><p>Measured: state bootstrapped with the State Processor API matches state built by replaying the history; report the regime-to-next-open hit rate</p></div></li></ol><h2>What makes it hard</h2><p>Mixing a daily batch file with a live stream: hybrid sources (<code>HybridSource</code>) that read archives then switch to Kafka, bounded and unbounded execution modes, event-time alignment of a value published at 18:00 to the next session, and a stateful classifier whose state must be bootstrapped with the State Processor API from years of history.</p><h2>References</h2><ul><li><a href="https://github.com/rejo-philip/fii_scrapper" target="_blank" rel="noopener">rejo-philip/fii_scrapper: participant-wise derivative OI from NSE</a></li><li><a href="https://github.com/RuchiTanmay/nselib" target="_blank" rel="noopener">RuchiTanmay/nselib: NSE data library incl. participant-wise OI</a></li><li><a href="https://blog.quantinsti.com/trend-analysis-open-interest-rollover-fii-dii-python/" target="_blank" rel="noopener">QuantInsti: trend analysis using OI, rollover and FII/DII activity in Python</a></li></ul>
+</main>
+<script>
+(() => { // same storage and keys as the roadmap page, so ticks stay in step
+  const K = "flink-atlas:v1", read = () => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch { return {}; } };
+  const boxes = [...document.querySelectorAll('.ck')], paint = () => { const s = read(); boxes.forEach(b => { b.checked = !!s[b.dataset.k]; }); };
+  boxes.forEach(b => b.addEventListener('change', () => { const s = read(); if (b.checked) s[b.dataset.k] = 1; else delete s[b.dataset.k]; try { localStorage.setItem(K, JSON.stringify(s)); } catch {} }));
+  addEventListener('storage', paint); addEventListener('pageshow', paint); paint();
+})();
+</script>
+</body>
+</html>
