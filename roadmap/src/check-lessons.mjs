@@ -10,7 +10,7 @@ import { parse, fences } from './lessons.mjs';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'data', 'lessons'), LIB = process.env.FLINK_LIB, args = process.argv.slice(2), fill = args.includes('--fill'), only = args.filter(a => a !== '--fill'); // --fill writes the real output into empty ```out blocks
 const env = { ...process.env }; delete env.JAVA_TOOL_OPTIONS; delete env._JAVA_OPTIONS;
-const sh = (cmd, args, cwd) => new Promise(r => execFile(cmd, args, { cwd, env, timeout: 120000, maxBuffer: 1e8 }, (e, so, se) => r({ out: so, err: se, code: e ? e.code ?? 1 : 0 })));
+const sh = (cmd, args, cwd) => new Promise(r => execFile(cmd, args, { cwd, env, timeout: 60000, maxBuffer: 1e8 }, (e, so, se) => r({ out: so, err: se, code: e ? e.code ?? 1 : 0 })));
 const norm = s => s.replace(/\r/g, '').split('\n').map(l => l.trimEnd()).filter(l => !/^(\d+ rows? in set|OK|Job has been submitted.*|Job ID.*)$/.test(l)).join('\n').trim();
 const SQL = `import org.apache.flink.table.api.*; import java.nio.file.*;
 public class Sql { public static void main(String[] a) throws Exception {
