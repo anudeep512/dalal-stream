@@ -271,6 +271,7 @@ details>.body{padding:0 16px 14px}
 .term.flash{animation:flash 1.8s ease-out}
 @keyframes flash{0%{box-shadow:0 0 0 4px var(--gold)}100%{box-shadow:0 0 0 0 transparent}}
 .drawer .ticks .fn{overflow-wrap:anywhere}
+.drawer .it{min-width:0;overflow-wrap:anywhere}
 .node .fc{display:block;margin-top:5px;font:700 11px/1 var(--disp);letter-spacing:.04em;color:#8A5F07}
 .finjump h3 small{margin-left:6px}
 .finjump>div{display:flex;flex-wrap:wrap;gap:6px}

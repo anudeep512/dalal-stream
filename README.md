@@ -38,6 +38,9 @@ An interactive Flink tech tree with 34 topics, from the JVM to production. Every
 ```
 node roadmap/src/build-tree.mjs     # rebuild roadmap/index.html from roadmap/src/data
 node roadmap/server.mjs 4317        # serve it at http://localhost:4317/
+node roadmap/src/check-lessons.mjs  # run the examples in the lessons and compare their output
 ```
+
+Every study section is a lesson with the same seven parts: the question, why it matters, the idea with a diagram and a runnable example, what to build, one method to compare with, three check questions, and exact chapters to read. The text is in [`roadmap/src/data/lessons/`](roadmap/src/data/lessons/), and the format is described in [`roadmap/src/lessons.mjs`](roadmap/src/lessons.mjs). The Flink examples need `FLINK_LIB=<lib folder of a Flink 2.4 download>`; without it they are skipped.
 
 Progress ticks are saved in the browser. Use Save → Export to back them up.
