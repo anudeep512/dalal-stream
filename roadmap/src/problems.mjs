@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-function inline(s) {
+export function inline(s) {
   const keep = [];
   const hold = h => `\u0000${keep.push(h) - 1}\u0000`;
   s = s.replace(/`([^`]+)`/g, (_, c) => hold(`<code>${esc(c)}</code>`));
