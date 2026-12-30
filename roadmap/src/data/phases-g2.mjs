@@ -57,7 +57,7 @@ export const phases = [
       ['VIDEO', 'Checkpoints and Recovery | Apache Flink 101', 'https://www.youtube.com/watch?v=zkWa2ZDjwb4', 'Short visual recap of barriers and recovery.'],
       ['HN', 'You cannot have exactly-once delivery', 'https://news.ycombinator.com/item?id=34986691', 'The classic argument and where Flink fits in it.'],
       ['REDDIT', 'r/apacheflink: Flink streaming with failure recovery', 'https://www.reddit.com/r/apacheflink/comments/1hzfvfd/flink_streaming_with_failure_recovery/', 'A real user puzzled by duplicates after recovery.'],
-      ['BOOK', 'Stream Processing with Apache Flink', 'https://www.oreilly.com/library/view/stream-processing-with/9781491974285/', 'Chapters on stateful operators and checkpoints.'],
+      ['BOOK', 'Stream Processing with Apache Flink (Hueske, Kalavri), chapter 7: Stateful Operators and Applications', 'https://www.oreilly.com/library/view/stream-processing-with/9781491974285/ch07.html', 'Sections: Implementing Stateful Functions; Enabling Failure Recovery for Stateful Applications; Evolving Stateful Applications.'],
     ],
   },
   {
@@ -110,7 +110,7 @@ export const phases = [
       ['BLOG', 'An example run of the Chandy-Lamport snapshot algorithm', 'https://decomposition.al/blog/2019/04/26/an-example-run-of-the-chandy-lamport-snapshot-algorithm/', 'Step-by-step trace for the warm exercise.'],
       ['BLOG', 'Stateful stream processing (Arroyo)', 'https://www.arroyo.dev/blog/stateful-stream-processing/', 'How a newer engine reimplemented Flink-style snapshots.'],
       ['REPO', 'ArroyoSystems/arroyo', 'https://github.com/ArroyoSystems/arroyo', 'A readable Rust engine with barriers and watermarks to compare against.'],
-      ['BOOK', 'Streaming Systems', 'https://www.oreilly.com/library/view/streaming-systems/9781491983867/', 'Watermarks, exactly-once and persistent state in depth.'],
+      ['BOOK', 'Streaming Systems, chapters 3, 5 and 7', 'https://www.oreilly.com/library/view/streaming-systems/9781491983867/ch03.html', 'Chapter 3 Watermarks: Source Watermark Creation; Watermark Propagation. Chapter 5: Ensuring Exactly Once in Shuffle. Chapter 7: Motivation; Implicit State.'],
       ['COURSE', 'BU CS551: Systems for Data Streams', 'https://vasia.github.io/cs551/', 'Vasiliki Kalavri\'s course with Flink-based labs.'],
       ['COURSE', 'KTH ID2221 Data-Intensive Computing', 'https://id2221kth.github.io/', 'Lectures on streaming and the Flink state paper.'],
       ['COURSE', 'Princeton COS418 precept: distributed snapshots', 'https://www.cs.princeton.edu/courses/archive/spring24/cos418/docs/precept4_distributed_snapshots.pdf', 'Chandy-Lamport worked examples.'],

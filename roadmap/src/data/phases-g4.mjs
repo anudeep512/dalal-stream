@@ -114,7 +114,7 @@ export const phases = [
       ['REDDIT', 'r/ETL: how to identify the source of backpressure', 'https://www.reddit.com/r/ETL/comments/oith6s/apache_flink_how_to_identify_the_source_of/', 'Community discussion of the official method.'],
       ['X', 'Stephan Ewen on aligned vs unaligned checkpoints under backpressure', 'https://x.com/StephanEwen/status/1854881696459485259', 'Short take from a Flink co-creator on what backpressure does to checkpoints.'],
       ['FORUM', 'Stack Overflow: Flink buffer debloating mechanism', 'https://stackoverflow.com/questions/79713461/flinks-buffer-debloating-mechanism', 'Q&A on what debloating changes and what it does not.'],
-      ['BOOK', 'Stream Processing with Apache Flink (Hueske, Kalavri)', 'https://www.oreilly.com/library/view/stream-processing-with/9781491974285/', 'The architecture chapter covers data transfer, credit-based flow control and task chaining.'],
+      ['BOOK', 'Stream Processing with Apache Flink (Hueske, Kalavri), chapter 3: The Architecture of Apache Flink', 'https://www.oreilly.com/library/view/stream-processing-with/9781491974285/ch03.html', 'Section Data Transfer in Flink, with Credit-Based Flow Control and Task Chaining.'],
     ],
   },
   {
@@ -234,7 +234,7 @@ export const phases = [
       ['HN', 'HN: TerarkDB vs RocksDB as a Flink state store', 'https://news.ycombinator.com/item?id=25515249', 'Comment on swapping the embedded engine.'],
       ['REDDIT', 'r/bigdata: Flink with RocksDB for terabytes of keyed state', 'https://www.reddit.com/r/bigdata/comments/g6mv9x/apache_flink_with_rocksdb_for_terabytes_of_keyed/', 'Practitioner view on very large state.'],
       ['COURSE', 'BU CS 591 K1: state management (Vasiliki Kalavri)', 'https://vasia.github.io/dspa21/lectures/dspa21-7.pdf', 'University lecture on stream state and backends.'],
-      ['BOOK', 'Stream Processing with Apache Flink (Hueske, Kalavri)', 'https://www.oreilly.com/library/view/stream-processing-with/9781491974285/', 'Chapters on state backends, key groups and rescaling.'],
+      ['BOOK', 'Stream Processing with Apache Flink (Hueske, Kalavri), chapter 3: The Architecture of Apache Flink', 'https://www.oreilly.com/library/view/stream-processing-with/9781491974285/ch03.html', 'Section State Management: Keyed State; State Backends; Scaling Stateful Operators (key groups).'],
     ],
   },
 ];

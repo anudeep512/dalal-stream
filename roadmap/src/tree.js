@@ -109,7 +109,8 @@ function codeItem(path) {
 }
 
 // ---------- topic body: outline of subtopics, then each subtopic with its reading, source, steps and optional links
-const readTick = (p, [k, note]) => tick(`r:${p.num}:${k}`, `<a href="${esc(docUrl(k))}" target="_blank" rel="noopener">${esc(docTitle.get(k) || k)}</a>${note ? `<span class="n">${note}</span>` : ''}`);
+const shortUrl = u => { const m = u.match(/^https?:\/\/(?:www\.)?([^/#?]+)([^#?]*)(#.*)?/); if (!m) return u; const last = m[2].replace(/\/$/, '').split('/').pop().replace(/\.(html?|md|php)$/, ''); return (last ? last + ' · ' : '') + m[1]; };
+const readTick = (p, [k, note]) => tick(`r:${p.num}:${k}`, `<a href="${esc(docUrl(k))}" target="_blank" rel="noopener">${esc(docTitle.get(k) || shortUrl(k))}</a>${note ? `<span class="n">${note}</span>` : ''}`);
 const codeTick = (p, [path, note], j) => tick(`c:${p.num}:${j}`, codeItem(path) + (note ? `<span class="n">${note}</span>` : ''));
 const frItem = f => `<div class="fr"><span class="ty">${esc(f[0])}</span><div><a href="${esc(f[2])}" target="_blank" rel="noopener">${esc(f[1])}</a>${f[3] ? `<p>${esc(f[3])}</p>` : ''}</div></div>`;
 const TYPE_LABEL = { DOCS: 'Docs', BLOG: 'Article', COURSE: 'Course', VIDEO: 'Video', BOOK: 'Book', PAPER: 'Paper', POST: 'Post', FORUM: 'Forum', TOOL: 'Tool' };
@@ -135,19 +136,26 @@ function topicBody(p) {
   <section><h3>Source <small>${p.code.length}</small></h3><ul class="ticks">${p.code.map((x, j) => codeTick(p, x, j)).join('')}</ul></section>
   <details><summary>Further reading <small>${p.further.length} · optional</small></summary><div class="body">${p.further.map(frItem).join('')}</div></details>`;
   const outline = `<section class="outline"><h3>In this topic <small>${p.sub.length} subtopics</small></h3><ol>${p.sub.map((s, i) => `<li><button type="button" data-sub="sub-${p.num}-${i}"><b>${esc(s.t)}</b><span>${s.pts.join(' · ')}${(s.fin || []).length ? ` · <em>Finance: ${s.fin.map(id => esc(termById.get(id).term)).join(', ')}</em>` : ''}</span></button></li>`).join('')}</ol></section>`;
-  const blocks = p.sub.map((s, i) => `<section class="subt${s.mk ? ' mk' : ''}" id="sub-${p.num}-${i}"><h3><span class="sn">${i + 1}</span>${esc(s.t)}</h3>
-    <ul class="pts">${s.pts.map(x => `<li>${x}</li>`).join('')}</ul>
-    ${finBlock(s, `fin-${p.num}-${i}`)}
-    ${s.how.length ? `<ol class="steps">${s.how.map((m, k) => `<li>${m}${plink(`h:${p.num}:${i}:${k}`)}</li>`).join('')}</ol>` : ''}
-    ${(s.r || []).length ? `<h4>Read <small>${s.r.length}</small></h4><ul class="ticks">${s.r.map(j => readTick(p, p.read[j])).join('')}</ul>` : ''}
-    ${(s.c || []).length ? `<h4>Source <small>${s.c.length}</small></h4><ul class="ticks">${s.c.map(j => codeTick(p, p.code[j], j)).join('')}</ul>` : ''}
-    ${(s.f || []).length ? `<h4>Go deeper <small>optional</small></h4><div class="body sf">${s.f.map(j => frItem(p.further[j])).join('')}</div>` : ''}
-  </section>`).join('');
+  const part = (n, title, body, cls = '') => `<div class="pt ${cls}"><h4><i>${n}</i>${title}</h4>${body}</div>`;
+  const blocks = p.sub.map((s, i) => {
+    const L = s.lesson, src = p.code[L.cmp.c], rest = (s.c || []).filter(j => j !== L.cmp.c), fr = (s.f || []).map(j => p.further[j]).filter(f => f[0] !== 'BOOK');
+    const books = L.deep.length ? `<ul class="deep">${L.deep.map(d => `<li><a href="${esc(d.href)}" target="_blank" rel="noopener">${d.title}</a>${d.by ? `<small>${esc(d.by)}</small>` : ''}${d.sec ? `<b>Read: ${d.sec}</b>` : ''}<span><em>What you get:</em> ${d.get}.${d.note ? ` ${esc(d.note)}` : ''}</span></li>`).join('')}</ul>` : '<p class="nobook">No book I could check covers this well. Use the docs and links below.</p>';
+    const fin = finBlock(s, `fin-${p.num}-${i}`), nt = (s.fin || []).length;
+    return `<section class="subt${s.mk ? ' mk' : ''}" id="sub-${p.num}-${i}"><h3><span class="sn">${i + 1}</span>${esc(s.t)}</h3>
+    ${part(1, 'The question', `<p class="ask">${L.q}</p>`)}
+    ${part(2, 'Why it matters', `<p>${L.why}</p>`)}
+    ${part(3, 'The idea', `<div class="idea">${L.idea}</div>${fin ? `<details class="findet"><summary>₹ Finance words used here <small>${nt ? nt + ' terms' : 'reading'}</small></summary><div class="body">${fin}</div></details>` : ''}`)}
+    ${part(4, 'Build it', `<p>${L.build.do}</p><dl class="io"><dt>Input</dt><dd>${L.build.in}</dd><dt>Expected output</dt><dd>${L.build.out}</dd></dl><details class="hints"><summary>Hints <small>${L.build.hints.length}</small></summary><div class="body"><ul>${L.build.hints.map(h => `<li>${h}</li>`).join('')}</ul></div></details>${L.build.slug ? `<a class="plink" href="problems/${L.build.slug}.html">Full problem statement</a>` : ''}`)}
+    ${part(5, 'Compare with the real code', `<ul class="ticks">${tick(`c:${p.num}:${L.cmp.c}`, `${codeItem(src[0].split(/\s—\s|; (?=flink)/)[0])}<span class="look">Look at <code>${esc(L.cmp.m)}</code> only.</span><span class="n"><b>Answer this:</b> ${L.cmp.q}</span>`)}</ul>`)}
+    ${part(6, 'Check yourself', `<ol class="self">${L.check.map(([q, a]) => `<li><details><summary><span>${q}</span></summary><div class="body">${a}</div></details></li>`).join('')}</ol>`)}
+    ${part(7, 'Go deeper', books + ((s.r || []).length ? `<h5>Official docs</h5><ul class="ticks">${s.r.map(j => readTick(p, p.read[j])).join('')}</ul>` : '') + (fr.length ? `<h5>Articles, talks and papers <small>optional</small></h5><div class="body sf">${fr.map(frItem).join('')}</div>` : '')
+      + (rest.length ? `<details class="more"><summary>More source files <small>${rest.length} · optional</small></summary><div class="body"><ul class="ticks">${rest.map(j => codeTick(p, p.code[j], j)).join('')}</ul></div></details>` : ''))}
+  </section>`; }).join('');
   const n = finIds(p).length;
   const jump = n ? `<section class="finjump"><h3>₹ Finance in this topic <small>${n} terms</small></h3><div>${p.sub.map((s, i) => (s.fin || []).length ? `<button type="button" data-sub="fin-${p.num}-${i}">${i + 1}. ${esc(s.t)} <b>${s.fin.length}</b></button>` : '').join('')}</div></section>` : '';
   return jump + outline + blocks;
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-sub]'); if (!b) return; const t = document.getElementById(b.dataset.sub); if (t) t.scrollIntoView({ block: 'start' }); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-sub]'); if (!b) return; const t = document.getElementById(b.dataset.sub); if (t) { t.closest('details')?.setAttribute('open', ''); t.scrollIntoView({ block: 'start' }); } });
 function drawer(p) {
   const t = tierOf.get(p.num), s = secOf.get(p.num), i = order.indexOf(p.num), prev = byNum.get(order[i - 1]), next = byNum.get(order[i + 1]);
   const r = pctOf(p), readSet = new Set(p.read.map(x => x[0]));
@@ -226,6 +234,7 @@ function route() {
   if (open) {
     dr.innerHTML = drawer(byNum.get(open)); dr.scrollTop = 0;
     const el = term && document.getElementById('term-' + term);
+    if (el) el.closest('details')?.setAttribute('open', '');
     if (el) requestAnimationFrame(() => { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); }); dr.classList.add('on'); dr.setAttribute('aria-hidden', 'false'); sc.classList.add('on');
     document.querySelectorAll('.node').forEach(n => n.dataset.n === open ? n.setAttribute('aria-current', 'true') : n.removeAttribute('aria-current'));
     const node = $('#n' + open); node && node.scrollIntoView({ block: 'nearest', inline: 'center' });

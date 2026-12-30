@@ -292,7 +292,7 @@ export default {
         ["flink-dist/src/main/flink-bin/bin/flink", "The CLI script that launches your fat jar on the local cluster"],
       ],
       further: [
-        ["BOOK", "Stream Processing with Apache Flink, ch. 4: development environment", "https://www.oreilly.com/library/view/stream-processing-with/9781491974285/ch04.html", "Running and debugging Flink jobs in an IDE"],
+        ["BOOK", "Stream Processing with Apache Flink, chapter 4: Run and Debug Flink Applications in an IDE", "https://www.oreilly.com/library/view/stream-processing-with/9781491974285/ch04.html", "Running and debugging Flink jobs in an IDE"],
         ["FORUM", "Web UI not showing when run from the IDE", "https://go.mail-archive.com/user@flink.apache.org/msg50240.html", "The runtime-web dependency trap"],
       ],
     },

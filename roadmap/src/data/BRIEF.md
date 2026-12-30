@@ -72,3 +72,10 @@ export const searched = [ ['YouTube', 'what you searched', keptCount], ['Hacker 
 Inline HTML (`<code>`, `<em>`, `<b>`) is allowed in objective/method-free text fields, never in titles. Use backtick strings or escape quotes carefully. Before finishing, check it parses: `node -e "import('file:///C:/Users/anude/peranu/flink/src/data/<file>.mjs').then(m=>console.log(m.phases.length, m.phases.map(p=>p.num+':'+p.ex.length+'ex/'+p.further.length+'fr').join(' ')))"`.
 
 Reply with only: the file path, per-topic counts, and the `searched` list.
+
+## Lessons (the study sections)
+
+- Each subsection of each topic has one lesson in `lessons/NN.md`, in seven parts. The format is at the top of `../lessons.mjs`. The build fails if a part is missing.
+- A lesson must teach on the page. Reading source code is only part 5: one method, one question.
+- A book is always cited with a chapter and its sections, and with what to get from them. Only books and chapters in `books.mjs` are accepted. Check section titles against the table of contents before you add them, and say so if you cannot.
+- Every example has its real output below it. Run `node roadmap/src/check-lessons.mjs [topic]` after a change (`--fill` writes the output of an empty `out` block).
